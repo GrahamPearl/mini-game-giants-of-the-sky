@@ -1,0 +1,2290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zeppelin: Giants of the Sky (Rebuild) — Milestones 1–4 Prototype</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* =========================================================================
+       THEME SYSTEM: SEPIA ARCHIVAL (DEFAULT) & HIGH-CONTRAST MODERN
+       ========================================================================= */
+    :root {
+      --bg-app: #f3ead8;
+      --bg-panel: #fbf6ec;
+      --bg-panel-alt: #efe3cb;
+      --bg-input: #fffdf8;
+      --text-main: #231911;
+      --text-muted: #665340;
+      --border-subtle: #cbb797;
+      --border-strong: #8d6e4c;
+      --accent-primary: #8b3a1e;
+      --accent-primary-hover: #6e2c15;
+      --accent-secondary: #2c5e4f;
+      --accent-gold: #a67c1e;
+      --danger: #9e2a2b;
+      --success: #2a6f47;
+      --canvas-ocean: #d9cbb0;
+      --canvas-land: #e7dcc4;
+      --canvas-land-stroke: #8f795b;
+      --canvas-grid: rgba(110, 82, 52, 0.14);
+      --shadow-card: 0 2px 10px rgba(45, 30, 14, 0.08);
+    }
+
+    html[data-theme="modern"] {
+      --bg-app: #0b1120;
+      --bg-panel: #111827;
+      --bg-panel-alt: #1e293b;
+      --bg-input: #0f172a;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --border-subtle: #273549;
+      --border-strong: #38bdf8;
+      --accent-primary: #0284c7;
+      --accent-primary-hover: #0369a1;
+      --accent-secondary: #0d9488;
+      --accent-gold: #eab308;
+      --danger: #ef4444;
+      --success: #22c55e;
+      --canvas-ocean: #081224;
+      --canvas-land: #16243b;
+      --canvas-land-stroke: #334e78;
+      --canvas-grid: rgba(148, 163, 184, 0.12);
+      --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      overflow-x: hidden;
+    }
+
+    .font-archival {
+      font-family: Georgia, "Times New Roman", serif;
+    }
+
+    .panel-card {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-card);
+      border-radius: 0.65rem;
+    }
+
+    .panel-sub {
+      background-color: var(--bg-panel-alt);
+      border: 1px solid var(--border-subtle);
+      border-radius: 0.5rem;
+    }
+
+    .themed-input {
+      background-color: var(--bg-input);
+      color: var(--text-main);
+      border: 1px solid var(--border-subtle);
+      border-radius: 0.45rem;
+    }
+
+    .btn-primary {
+      background-color: var(--accent-primary);
+      color: #ffffff;
+      border-radius: 0.45rem;
+      transition: background-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background-color: var(--accent-primary-hover);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background-color: var(--bg-panel-alt);
+      color: var(--text-main);
+      border: 1px solid var(--border-subtle);
+      border-radius: 0.45rem;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      border-color: var(--border-strong);
+    }
+
+    .btn-secondary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .text-muted-theme {
+      color: var(--text-muted);
+    }
+
+    .border-theme {
+      border-color: var(--border-subtle);
+    }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--border-subtle);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+  <!-- =======================================================================
+       ROOT APPLICATION SHELL
+       ======================================================================= -->
+  <div id="app" class="min-h-screen flex flex-col">
+    <!-- TOP HUD BAR -->
+    <header class="panel-card rounded-none border-x-0 border-t-0 px-3 py-2 flex flex-wrap items-center justify-between gap-2 z-20">
+      <div class="flex items-center gap-3 min-w-0">
+        <div>
+          <h1 class="text-base sm:text-lg font-bold font-archival tracking-tight leading-tight flex items-center gap-2">
+            <span>ZEPPELIN: GIANTS OF THE SKY</span>
+            <span id="era-badge" class="text-[11px] font-sans font-semibold px-2 py-0.5 rounded-full bg-amber-800/15 border border-amber-700/30">
+              Pre-WWI Pioneer
+            </span>
+          </h1>
+          <p id="era-subtitle" class="text-[11px] text-muted-theme truncate">
+            1900–1913 • Early rigid airships, innovation prizes & fragile public trust
+          </p>
+        </div>
+      </div>
+
+      <!-- Date, Treasury, Reputation & Controls -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3 text-xs sm:text-sm">
+        <div class="panel-sub px-2.5 py-1 flex items-center gap-2">
+          <span class="text-muted-theme text-[11px] uppercase">Date</span>
+          <span id="hud-date" class="font-mono font-semibold">Jan 01, 1900</span>
+        </div>
+
+        <div class="panel-sub px-2.5 py-1 flex items-center gap-1.5">
+          <span class="text-muted-theme text-[11px] uppercase">Funds</span>
+          <span id="hud-cash" class="font-mono font-bold text-emerald-700 dark:text-emerald-400">$250,000</span>
+        </div>
+
+        <div class="panel-sub px-2.5 py-1 flex items-center gap-1.5" title="Global passenger & public safety reputation">
+          <span class="text-muted-theme text-[11px] uppercase">Rep</span>
+          <span id="hud-rep" class="font-mono font-semibold">58%</span>
+        </div>
+
+        <!-- Speed Controls -->
+        <div id="speed-controls" class="flex items-center gap-1 panel-sub p-1">
+          <button data-speed="0" class="speed-btn px-2 py-0.5 rounded text-xs font-semibold" title="Pause simulation (Space)">❚❚</button>
+          <button data-speed="1" class="speed-btn px-2 py-0.5 rounded text-xs font-semibold" title="Normal speed (1x)">1x</button>
+          <button data-speed="2" class="speed-btn px-2 py-0.5 rounded text-xs font-semibold" title="Fast speed (2x)">2x</button>
+          <button data-speed="4" class="speed-btn px-2 py-0.5 rounded text-xs font-semibold" title="Ultra speed (4x)">4x</button>
+        </div>
+
+        <!-- Theme, Sound, Save/Load -->
+        <button id="btn-theme" class="btn-secondary px-2.5 py-1 text-xs font-medium" title="Switch Sepia Archival / High-Contrast Modern">
+          Sepia UI
+        </button>
+        <button id="btn-sound" class="btn-secondary px-2.5 py-1 text-xs font-medium" title="Toggle Web Audio API sound effects">
+          SFX: On
+        </button>
+        <button id="btn-save" class="btn-secondary px-2.5 py-1 text-xs font-medium" title="Save game to localStorage">
+          Save
+        </button>
+        <button id="btn-load" class="btn-secondary px-2.5 py-1 text-xs font-medium" title="Load saved game from localStorage">
+          Load
+        </button>
+      </div>
+    </header>
+
+    <!-- NOTIFICATION / MESSAGE BANNER (replaces alert/confirm) -->
+    <div id="toast-banner" class="hidden mx-3 mt-2 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center justify-between border border-theme panel-card">
+      <span id="toast-text"></span>
+      <button id="toast-close" class="ml-3 text-xs underline opacity-80 hover:opacity-100">Dismiss</button>
+    </div>
+
+    <!-- MAIN WORKSPACE: MAP + MANAGEMENT CONSOLE -->
+    <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 min-h-0">
+      <!-- LEFT / TOP: INTERACTIVE 2D WORLD MAP & EVENT TICKER -->
+      <section class="lg:col-span-7 flex flex-col gap-3 min-h-[420px] lg:min-h-0">
+        <div class="panel-card flex-1 flex flex-col overflow-hidden relative min-h-[360px]">
+          <!-- Map Overlay Header -->
+          <div class="px-3 py-2 border-b border-theme flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-semibold uppercase tracking-wider text-[11px] text-muted-theme">Global Airship & Multimodal Map</span>
+              <span id="map-selection-label" class="px-2 py-0.5 rounded bg-amber-900/10 font-medium">
+                Click a Zeppelin or Hub
+              </span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <label class="flex items-center gap-1 cursor-pointer text-[11px] text-muted-theme">
+                <input id="toggle-weather-layer" type="checkbox" checked class="rounded" />
+                Weather
+              </label>
+              <label class="flex items-center gap-1 cursor-pointer text-[11px] text-muted-theme">
+                <input id="toggle-feeders-layer" type="checkbox" checked class="rounded" />
+                Feeders
+              </label>
+              <button id="btn-zoom-in" class="btn-secondary px-2 py-0.5 font-mono text-xs" title="Zoom In">+</button>
+              <button id="btn-zoom-out" class="btn-secondary px-2 py-0.5 font-mono text-xs" title="Zoom Out">−</button>
+              <button id="btn-zoom-reset" class="btn-secondary px-2 py-0.5 text-xs" title="Reset View">Reset</button>
+            </div>
+          </div>
+
+          <!-- Canvas Container -->
+          <div id="map-container" class="relative flex-1 w-full h-full min-h-[300px] cursor-grab active:cursor-grabbing select-none">
+            <canvas id="world-canvas"></canvas>
+
+            <!-- Compact Legend -->
+            <div class="pointer-events-none absolute bottom-2.5 left-2.5 panel-card px-2.5 py-1.5 text-[11px] flex flex-wrap items-center gap-3 opacity-95">
+              <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-600"></span> Zeppelin</span>
+              <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-600"></span> Hub / Mast</span>
+              <span class="flex items-center gap-1"><span class="inline-block w-3 h-0.5 border-b border-dashed border-sky-700"></span> Sea / Rail / Plane</span>
+              <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-full bg-slate-500/40 border border-slate-500"></span> Storm / Wind</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Event & Chronicle Ticker -->
+        <div class="panel-card p-2.5">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-muted-theme">Chronicle, Market & Flight Dispatch</span>
+            <button id="btn-clear-log" class="text-[11px] text-muted-theme hover:underline">Clear</button>
+          </div>
+          <div id="event-log" class="max-h-28 overflow-y-auto space-y-1 text-xs pr-1"></div>
+        </div>
+      </section>
+
+      <!-- RIGHT / BOTTOM: MANAGEMENT TABS & INSPECTORS -->
+      <section class="lg:col-span-5 flex flex-col panel-card overflow-hidden min-h-[460px]">
+        <!-- Tab Navigation -->
+        <div id="tab-bar" class="grid grid-cols-5 border-b border-theme text-xs font-semibold">
+          <button data-tab="fleet" class="tab-btn py-2.5 px-1 text-center border-b-2 transition-colors">Fleet</button>
+          <button data-tab="hubs" class="tab-btn py-2.5 px-1 text-center border-b-2 transition-colors">Hubs</button>
+          <button data-tab="market" class="tab-btn py-2.5 px-1 text-center border-b-2 transition-colors">Stocks</button>
+          <button data-tab="contracts" class="tab-btn py-2.5 px-1 text-center border-b-2 transition-colors">Contracts</button>
+          <button data-tab="history" class="tab-btn py-2.5 px-1 text-center border-b-2 transition-colors">Era & Tech</button>
+        </div>
+
+        <!-- Active Tab Content -->
+        <div id="tab-content" class="flex-1 overflow-y-auto p-3 space-y-3 text-xs sm:text-sm"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- =======================================================================
+       MODULAR SIMULATION & UI APPLICATION SCRIPT
+       ======================================================================= -->
+  <script>
+    (function () {
+      "use strict";
+
+      /* =====================================================================
+         1. DATA DEFINITIONS (ERAS, HUBS, AIRSHIPS, COMPANIES, CONTRACTS)
+         ===================================================================== */
+      const ERAS = [
+        {
+          id: "pre_wwi",
+          name: "Pre-WWI Pioneer",
+          startYear: 1900,
+          endYear: 1913,
+          subtitle: "1900–1913 • Early rigid airships, innovation prizes & fragile public trust",
+          demandMult: 0.85,
+          luxuryMult: 0.9,
+          gasCostMult: 0.9,
+          incidentRiskMult: 1.25,
+          warActive: false,
+          heliumRestricted: false,
+          sandboxActive: false,
+          perkText: "Advantage: Cheap hub leases & pioneer charters. Disadvantage: Higher incident risk & shorter range."
+        },
+        {
+          id: "wwi",
+          name: "World War I",
+          startYear: 1914,
+          endYear: 1918,
+          subtitle: "1914–1918 • Wartime requisitions, blockades & discounted industrial stocks",
+          demandMult: 1.15,
+          luxuryMult: 0.55,
+          gasCostMult: 1.35,
+          incidentRiskMult: 1.45,
+          warActive: true,
+          heliumRestricted: false,
+          sandboxActive: false,
+          perkText: "Advantage: Lucrative military/recon charters & cheap M&A targets. Disadvantage: Civilian luxury slumps & gas costs rise."
+        },
+        {
+          id: "interwar",
+          name: "Interwar Golden Age",
+          startYear: 1919,
+          endYear: 1936,
+          subtitle: "1919–1936 • Transoceanic luxury boom, 1929 crash shock & helium scarcity",
+          demandMult: 1.3,
+          luxuryMult: 1.45,
+          gasCostMult: 1.15,
+          incidentRiskMult: 0.9,
+          warActive: false,
+          heliumRestricted: true,
+          sandboxActive: false,
+          perkText: "Advantage: Peak prestige passenger fares & stock rallies. Disadvantage: 1929 crash risk, helium scarcity & plane rivals."
+        },
+        {
+          id: "wwii",
+          name: "World War II & Pivot",
+          startYear: 1937,
+          endYear: 1945,
+          subtitle: "1937–1945 • Convoy patrol demand, aviation competition & sandbox threshold",
+          demandMult: 1.1,
+          luxuryMult: 0.65,
+          gasCostMult: 1.45,
+          incidentRiskMult: 1.1,
+          warActive: true,
+          heliumRestricted: true,
+          sandboxActive: false,
+          perkText: "Advantage: High-value maritime patrol charters. Disadvantage: Fierce aeroplane rivalry & tight strategic gas."
+        },
+        {
+          id: "sandbox",
+          name: "Extended Golden Age (Sandbox)",
+          startYear: 1946,
+          endYear: 9999,
+          subtitle: "1946+ Sandbox • Diesel-electric & hybrid giants, global trade & endless cycles",
+          demandMult: 1.45,
+          luxuryMult: 1.55,
+          gasCostMult: 1.0,
+          incidentRiskMult: 0.65,
+          warActive: false,
+          heliumRestricted: false,
+          sandboxActive: true,
+          perkText: "Sandbox Active: Hybrid/Diesel-Electric airships unlocked, lower incident risk & continuous economic cycles."
+        }
+      ];
+
+      const AIRSHIP_BLUEPRINTS = [
+        {
+          id: "lz1_scout",
+          name: "LZ-1 Pioneer",
+          className: "Scout / Sightseer",
+          cost: 65000,
+          speedKnots: 42,
+          paxCap: 16,
+          cargoCapKg: 2500,
+          fuelCap: 100,
+          gasCap: 100,
+          baseSafety: 62,
+          baseLuxury: 45,
+          unlockYear: 1900,
+          sandboxOnly: false
+        },
+        {
+          id: "n_class_liner",
+          name: "Imperia N-Class",
+          className: "Continental Passenger",
+          cost: 135000,
+          speedKnots: 58,
+          paxCap: 36,
+          cargoCapKg: 6000,
+          fuelCap: 120,
+          gasCap: 120,
+          baseSafety: 72,
+          baseLuxury: 74,
+          unlockYear: 1911,
+          sandboxOnly: false
+        },
+        {
+          id: "ocean_monarch",
+          name: "Ocean Monarch",
+          className: "Transoceanic Luxury",
+          cost: 240000,
+          speedKnots: 72,
+          paxCap: 64,
+          cargoCapKg: 11000,
+          fuelCap: 150,
+          gasCap: 150,
+          baseSafety: 80,
+          baseLuxury: 95,
+          unlockYear: 1923,
+          sandboxOnly: false
+        },
+        {
+          id: "titan_hybrid",
+          name: "Aetherion Sovereign",
+          className: "Diesel-Electric Hybrid Giant",
+          cost: 340000,
+          speedKnots: 86,
+          paxCap: 96,
+          cargoCapKg: 22000,
+          fuelCap: 180,
+          gasCap: 180,
+          baseSafety: 93,
+          baseLuxury: 100,
+          unlockYear: 1938,
+          sandboxOnly: true
+        }
+      ];
+
+      const INITIAL_HUBS = [
+        {
+          id: "friedrichshafen",
+          name: "Friedrichshafen",
+          region: "Central Europe",
+          x: 0.52,
+          y: 0.31,
+          owned: true,
+          mastLevel: 2,
+          gasStorage: 750,
+          gasMax: 1000,
+          fuelStorage: 700,
+          fuelMax: 1000,
+          railSpur: true,
+          seaLink: false,
+          feederPlane: true,
+          paxDemand: 32,
+          cargoDemand: 4500
+        },
+        {
+          id: "cardington",
+          name: "London / Cardington",
+          region: "British Isles",
+          x: 0.475,
+          y: 0.275,
+          owned: true,
+          mastLevel: 1,
+          gasStorage: 550,
+          gasMax: 900,
+          fuelStorage: 600,
+          fuelMax: 900,
+          railSpur: true,
+          seaLink: true,
+          feederPlane: false,
+          paxDemand: 36,
+          cargoDemand: 5000
+        },
+        {
+          id: "lakehurst",
+          name: "New York / Lakehurst",
+          region: "North America",
+          x: 0.24,
+          y: 0.35,
+          owned: false,
+          mastLevel: 1,
+          gasStorage: 600,
+          gasMax: 1000,
+          fuelStorage: 650,
+          fuelMax: 1000,
+          railSpur: true,
+          seaLink: true,
+          feederPlane: true,
+          paxDemand: 48,
+          cargoDemand: 7000
+        },
+        {
+          id: "rio",
+          name: "Rio de Janeiro",
+          region: "South America",
+          x: 0.33,
+          y: 0.67,
+          owned: false,
+          mastLevel: 1,
+          gasStorage: 400,
+          gasMax: 800,
+          fuelStorage: 450,
+          fuelMax: 800,
+          railSpur: false,
+          seaLink: true,
+          feederPlane: false,
+          paxDemand: 26,
+          cargoDemand: 4200
+        },
+        {
+          id: "cairo",
+          name: "Cairo / Suez",
+          region: "North Africa & Levant",
+          x: 0.575,
+          y: 0.43,
+          owned: false,
+          mastLevel: 1,
+          gasStorage: 450,
+          gasMax: 800,
+          fuelStorage: 500,
+          fuelMax: 800,
+          railSpur: false,
+          seaLink: true,
+          feederPlane: true,
+          paxDemand: 28,
+          cargoDemand: 3800
+        },
+        {
+          id: "tokyo",
+          name: "Tokyo",
+          region: "East Asia",
+          x: 0.84,
+          y: 0.38,
+          owned: false,
+          mastLevel: 1,
+          gasStorage: 500,
+          gasMax: 900,
+          fuelStorage: 550,
+          fuelMax: 900,
+          railSpur: true,
+          seaLink: true,
+          feederPlane: true,
+          paxDemand: 40,
+          cargoDemand: 6000
+        }
+      ];
+
+      const FEEDER_LINKS = [
+        { id: "f_eu_rail", from: "friedrichshafen", to: "cardington", mode: "Express Rail & Channel Ferry", bonusPax: 8, bonusCargo: 1200 },
+        { id: "f_na_rail", from: "lakehurst", to: "rio", mode: "Atlantic Liner & Coastal Feeder", bonusPax: 10, bonusCargo: 1800 },
+        { id: "f_suez_sea", from: "cardington", to: "cairo", mode: "Mediterranean Mail Steamer", bonusPax: 9, bonusCargo: 1400 },
+        { id: "f_asia_plane", from: "cairo", to: "tokyo", mode: "Regional Mail Biplane Relay", bonusPax: 7, bonusCargo: 1500 }
+      ];
+
+      const INITIAL_COMPANIES = [
+        {
+          id: "delag_rival",
+          name: "Rhein-Main Luftfahrt AG",
+          sector: "Rival Airship Line",
+          price: 42,
+          prevPrice: 42,
+          totalShares: 10000,
+          playerShares: 0,
+          dividendPerShare: 0.65,
+          acquired: false,
+          history: [40, 41, 42]
+        },
+        {
+          id: "atlantic_liners",
+          name: "Blue Riband Ocean Lines",
+          sector: "Steamship & Liner",
+          price: 58,
+          prevPrice: 58,
+          totalShares: 10000,
+          playerShares: 500,
+          dividendPerShare: 1.1,
+          acquired: false,
+          history: [55, 57, 58]
+        },
+        {
+          id: "continental_rail",
+          name: "Grand Continental Railways",
+          sector: "Express Railway",
+          price: 36,
+          prevPrice: 36,
+          totalShares: 10000,
+          playerShares: 0,
+          dividendPerShare: 0.55,
+          acquired: false,
+          history: [35, 35.5, 36]
+        },
+        {
+          id: "rhenish_gas",
+          name: "Rhenish Gas & Duralumin Works",
+          sector: "Gas & Alloy Supplier",
+          price: 48,
+          prevPrice: 48,
+          totalShares: 10000,
+          playerShares: 0,
+          dividendPerShare: 0.85,
+          acquired: false,
+          history: [45, 47, 48]
+        },
+        {
+          id: "lloyd_aeronaut",
+          name: "Albion Maritime & Sky Insurers",
+          sector: "Insurance House",
+          price: 31,
+          prevPrice: 31,
+          totalShares: 10000,
+          playerShares: 0,
+          dividendPerShare: 0.5,
+          acquired: false,
+          history: [30, 30.5, 31]
+        }
+      ];
+
+      const CONTRACT_TEMPLATES = [
+        {
+          id: "c_gas_supply",
+          title: "Fixed-Rate Lifting Gas & Fuel Supply",
+          type: "Vertical Supply",
+          durationDays: 180,
+          upfrontCost: 24000,
+          payoutPerWeek: 0,
+          gasBonusPerWeek: 140,
+          fuelBonusPerWeek: 120,
+          repDelta: 1,
+          desc: "Delivers +140 gas & +120 fuel weekly to your owned hubs, shielding against wartime & scarcity spikes."
+        },
+        {
+          id: "c_rail_sea_jv",
+          title: "Rail-Air-Sea Joint Ticketing Pact",
+          type: "Intermodal JV",
+          durationDays: 150,
+          upfrontCost: 15000,
+          payoutPerWeek: 5800,
+          gasBonusPerWeek: 0,
+          fuelBonusPerWeek: 0,
+          repDelta: 2,
+          desc: "Adds +$5,800/wk in combined feeder ticket revenue and boosts passenger demand."
+        },
+        {
+          id: "c_postal_charter",
+          title: "Imperial & Transoceanic Mail Charter",
+          type: "Postal / Gov Charter",
+          durationDays: 120,
+          upfrontCost: 0,
+          payoutPerWeek: 7200,
+          gasBonusPerWeek: 0,
+          fuelBonusPerWeek: 0,
+          repDelta: 3,
+          desc: "Steady weekly sovereign mail stipend (+$7,200/wk) and +3 reputation upon completion."
+        },
+        {
+          id: "c_polar_expedition",
+          title: "Grand Polar & Endurance Expedition",
+          type: "Expedition Charter",
+          durationDays: 90,
+          upfrontCost: 10000,
+          payoutPerWeek: 12500,
+          gasBonusPerWeek: 0,
+          fuelBonusPerWeek: 0,
+          repDelta: 7,
+          desc: "High-reward press & exploration charter (+$12,500/wk & +7 rep); slightly increases hull wear."
+        }
+      ];
+
+      /* =====================================================================
+         2. WEB AUDIO API SOUND ENGINE (NO EXTERNAL AUDIO FILES)
+         ===================================================================== */
+      const SoundFX = (() => {
+        let ctx = null;
+        let enabled = true;
+
+        function ensureContext() {
+          if (!enabled) return null;
+          if (!ctx && (window.AudioContext || window.webkitAudioContext)) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            ctx = new AudioCtx();
+          }
+          if (ctx && ctx.state === "suspended") {
+            ctx.resume().catch(() => {});
+          }
+          return ctx;
+        }
+
+        function playTone(freq, duration = 0.12, type = "triangle", gainPeak = 0.06) {
+          const ac = ensureContext();
+          if (!ac) return;
+          try {
+            const now = ac.currentTime;
+            const osc = ac.createOscillator();
+            const gain = ac.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+            osc.connect(gain);
+            gain.connect(ac.destination);
+            osc.start(now);
+            osc.stop(now + duration + 0.02);
+          } catch (_) {
+            // Ignore audio errors on restricted devices
+          }
+        }
+
+        return {
+          setEnabled(v) {
+            enabled = Boolean(v);
+          },
+          isEnabled() {
+            return enabled;
+          },
+          click() {
+            playTone(520, 0.06, "sine", 0.04);
+          },
+          cash() {
+            playTone(660, 0.09, "triangle", 0.06);
+            setTimeout(() => playTone(880, 0.12, "triangle", 0.06), 75);
+          },
+          alert() {
+            playTone(290, 0.18, "sawtooth", 0.05);
+          },
+          era() {
+            playTone(392, 0.14, "triangle", 0.06);
+            setTimeout(() => playTone(523.25, 0.16, "triangle", 0.06), 110);
+            setTimeout(() => playTone(659.25, 0.22, "triangle", 0.06), 220);
+          }
+        };
+      })();
+
+      /* =====================================================================
+         3. SIMULATION STATE & INITIALIZER
+         ===================================================================== */
+      const SAVE_KEY = "zeppelin_rebuild_milestones_1_4_save_v1";
+
+      function createInitialState() {
+        const hubs = JSON.parse(JSON.stringify(INITIAL_HUBS));
+        const companies = JSON.parse(JSON.stringify(INITIAL_COMPANIES));
+
+        return {
+          simDays: 0, // 0 = Jan 1, 1900
+          speed: 1, // 0 = paused, 1 = 1x, 2 = 2x, 4 = 4x
+          dayAccumulator: 0,
+          weekAccumulator: 0,
+          theme: "sepia", // "sepia" | "modern"
+          activeTab: "fleet",
+          showWeather: true,
+          showFeeders: true,
+
+          cash: 250000,
+          reputation: 58,
+          currentEraId: "pre_wwi",
+          sandboxUnlocked: false,
+          crash1929Triggered: false,
+          heliumCrisisTriggered: false,
+
+          selectedZeppelinId: "zep_1",
+          selectedHubId: "friedrichshafen",
+
+          hubs,
+          companies,
+          activeContracts: [],
+
+          weatherCells: [
+            { id: "w1", x: 0.36, y: 0.33, vx: 0.014, vy: 0.003, radius: 0.11, storm: false, windKnots: 18 },
+            { id: "w2", x: 0.68, y: 0.42, vx: -0.011, vy: 0.005, radius: 0.12, storm: true, windKnots: 28 },
+            { id: "w3", x: 0.29, y: 0.54, vx: 0.009, vy: -0.004, radius: 0.1, storm: false, windKnots: 15 }
+          ],
+
+          zeppelins: [
+            {
+              id: "zep_1",
+              name: "Graf Adler I",
+              blueprintId: "lz1_scout",
+              x: hubs[0].x,
+              y: hubs[0].y,
+              heading: 0,
+              altitudeBand: "Medium (1,500m)", // "Low (600m)" | "Medium (1,500m)" | "High (2,800m)"
+              gasType: "hydrogen", // "hydrogen" | "helium" | "hybrid"
+              fuel: 95,
+              fuelCap: 100,
+              gas: 95,
+              gasCap: 100,
+              hull: 100,
+              speedKnots: 42,
+              paxCap: 16,
+              cargoCapKg: 2500,
+              baseSafety: 62,
+              baseLuxury: 45,
+              originHubId: "friedrichshafen",
+              destHubId: "cardington",
+              progress: 0.15,
+              trail: [{ x: hubs[0].x, y: hubs[0].y }],
+              tripsCompleted: 0,
+              lastIncome: 0
+            }
+          ],
+
+          logs: [
+            {
+              id: "log_init",
+              dateStr: "Jan 01, 1900",
+              category: "ERA",
+              text: "Welcome to 1900. Establish airship routes, manage gas & weather, trade stocks, and guide your empire into the Extended Golden Age."
+            }
+          ]
+        };
+      }
+
+      let state = createInitialState();
+
+      /* =====================================================================
+         4. DATE, ERA & HELPER FUNCTIONS
+         ===================================================================== */
+      function getSimDate(simDays) {
+        const baseUtcMs = Date.UTC(1900, 0, 1);
+        return new Date(baseUtcMs + Math.floor(simDays) * 86400000);
+      }
+
+      function formatDate(simDays) {
+        const d = getSimDate(simDays);
+        const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        const day = String(d.getUTCDate()).padStart(2, "0");
+        return `${months[d.getUTCMonth()]} ${day}, ${d.getUTCFullYear()}`;
+      }
+
+      function getCurrentEra(st) {
+        if (st.sandboxUnlocked) {
+          return ERAS.find((e) => e.id === "sandbox");
+        }
+        const year = getSimDate(st.simDays).getUTCFullYear();
+        return ERAS.find((e) => year >= e.startYear && year <= e.endYear) || ERAS[0];
+      }
+
+      function getHubById(id) {
+        return state.hubs.find((h) => h.id === id) || state.hubs[0];
+      }
+
+      function getStakeTier(company) {
+        const pct = (company.playerShares / company.totalShares) * 100;
+        if (company.acquired || pct >= 99.9) return { pct: 100, label: "100% Acquired", perk: "Full asset & hub synergy" };
+        if (pct >= 51) return { pct, label: "Controlling (51%+)", perk: "Route leverage & +20% dividends" };
+        if (pct >= 25) return { pct, label: "Board Seat (25%+)", perk: "18% supplier/feeder discount" };
+        if (pct >= 10) return { pct, label: "Minority (10%+)", perk: "Dividends + live intel" };
+        return { pct, label: "No Stake", perk: "Public market trading" };
+      }
+
+      function hasBoardOrBetter(sectorKeyword) {
+        return state.companies.some((c) => {
+          const tier = getStakeTier(c);
+          return tier.pct >= 25 && c.sector.toLowerCase().includes(sectorKeyword.toLowerCase());
+        });
+      }
+
+      function pushLog(category, text) {
+        state.logs.unshift({
+          id: "log_" + Math.random().toString(36).slice(2, 9),
+          dateStr: formatDate(state.simDays),
+          category,
+          text
+        });
+        if (state.logs.length > 80) state.logs.length = 80;
+      }
+
+      function showToast(msg) {
+        const banner = document.getElementById("toast-banner");
+        const textEl = document.getElementById("toast-text");
+        textEl.textContent = msg;
+        banner.classList.remove("hidden");
+      }
+
+      /* =====================================================================
+         5. DECOUPLED SIMULATION ENGINE (MILESTONES 1–4)
+         ===================================================================== */
+      function stepSimulation(simDeltaDays) {
+        if (simDeltaDays <= 0) return;
+
+        const prevEra = getCurrentEra(state);
+        state.simDays += simDeltaDays;
+        const year = getSimDate(state.simDays).getUTCFullYear();
+
+        // Era progression & historical milestones
+        let nextEra = ERAS.find((e) => year >= e.startYear && year <= e.endYear) || ERAS[0];
+        if (!state.sandboxUnlocked && nextEra.id !== prevEra.id) {
+          state.currentEraId = nextEra.id;
+          SoundFX.era();
+          pushLog("ERA", `Historical Shift: Entered ${nextEra.name}. ${nextEra.perkText}`);
+          showToast(`New Era: ${nextEra.name} — ${nextEra.perkText}`);
+        }
+
+        // 1929 Stock Crash & Helium Embargo events
+        if (year >= 1929 && !state.crash1929Triggered) {
+          state.crash1929Triggered = true;
+          state.companies.forEach((c) => {
+            c.prevPrice = c.price;
+            c.price = Math.max(8, Number((c.price * 0.68).toFixed(2)));
+            c.history.push(c.price);
+          });
+          SoundFX.alert();
+          pushLog("HISTORY", "1929 Wall Street Crash! Equity prices drop sharply; luxury passenger demand cools temporarily.");
+          showToast("1929 Market Shock: Stock prices fell ~32%. Bargain M&A opportunities available!");
+        }
+
+        if (year >= 1931 && !state.heliumCrisisTriggered) {
+          state.heliumCrisisTriggered = true;
+          pushLog("HISTORY", "Helium Export Restrictions tighten non-flammable gas supply; manage reserves & safety carefully.");
+        }
+
+        const era = getCurrentEra(state);
+
+        // 1) Update dynamic weather cells
+        state.weatherCells.forEach((w) => {
+          w.x += w.vx * simDeltaDays * 0.45;
+          w.y += w.vy * simDeltaDays * 0.45;
+          if (w.x < 0.12 || w.x > 0.9) w.vx *= -1;
+          if (w.y < 0.16 || w.y > 0.84) w.vy *= -1;
+        });
+
+        // 2) Update airships in flight
+        const gasDiscount = hasBoardOrBetter("Gas") ? 0.82 : 1.0;
+        const feederDiscount = hasBoardOrBetter("Railway") || hasBoardOrBetter("Steamship") ? 0.82 : 1.0;
+
+        state.zeppelins.forEach((zep) => {
+          const origin = getHubById(zep.originHubId);
+          const dest = getHubById(zep.destHubId);
+          const dx = dest.x - origin.x;
+          const dy = dest.y - origin.y;
+          const distMap = Math.max(0.05, Math.hypot(dx, dy));
+
+          // Check nearby weather cell
+          let nearWeather = null;
+          for (const w of state.weatherCells) {
+            const d = Math.hypot(zep.x - w.x, zep.y - w.y);
+            if (d < w.radius) {
+              nearWeather = w;
+              break;
+            }
+          }
+
+          // Altitude & trim modifiers
+          let altSpeedMult = 1.0;
+          let altBurnMult = 1.0;
+          let stormMitigation = 1.0;
+          if (zep.altitudeBand.startsWith("Low")) {
+            altSpeedMult = 0.94;
+            altBurnMult = 0.9;
+            stormMitigation = nearWeather && nearWeather.storm ? 1.35 : 1.0;
+          } else if (zep.altitudeBand.startsWith("High")) {
+            altSpeedMult = 1.08;
+            altBurnMult = 1.18;
+            stormMitigation = nearWeather && nearWeather.storm ? 0.65 : 0.95;
+          }
+
+          const windSpeedBonus = nearWeather ? (nearWeather.storm ? -0.14 : 0.12) : 0;
+          const effectiveSpeedFactor = Math.max(0.45, altSpeedMult + windSpeedBonus);
+
+          // Consume fuel & gas slightly
+          zep.fuel = Math.max(0, zep.fuel - simDeltaDays * 1.35 * altBurnMult);
+          const gasLeakBase = zep.gasType === "helium" ? 0.25 : zep.gasType === "hybrid" ? 0.15 : 0.45;
+          zep.gas = Math.max(0, zep.gas - simDeltaDays * gasLeakBase * altBurnMult);
+
+          // Hull wear in storms or with volatile hydrogen
+          if (nearWeather && nearWeather.storm) {
+            const fireOrStormRisk = (zep.gasType === "hydrogen" ? 1.45 : 0.85) * era.incidentRiskMult * stormMitigation;
+            zep.hull = Math.max(15, zep.hull - simDeltaDays * 1.1 * fireOrStormRisk);
+            if (Math.random() < simDeltaDays * 0.03 * fireOrStormRisk) {
+              state.reputation = Math.max(5, state.reputation - 1);
+              pushLog("FLIGHT", `${zep.name} encountered severe storm turbulence near ${dest.name}; hull integrity & reputation tested.`);
+            }
+          } else {
+            zep.hull = Math.min(100, zep.hull + simDeltaDays * 0.15);
+          }
+
+          // Auto-refuel/regas at origin if low and hub has stock
+          if ((zep.fuel < 25 || zep.gas < 25) && zep.progress < 0.08) {
+            const needFuel = Math.min(zep.fuelCap - zep.fuel, origin.fuelStorage);
+            if (needFuel > 0) {
+              zep.fuel += needFuel;
+              origin.fuelStorage -= needFuel;
+            }
+            const needGas = Math.min(zep.gasCap - zep.gas, origin.gasStorage);
+            if (needGas > 0) {
+              zep.gas += needGas;
+              origin.gasStorage -= needGas;
+            }
+          }
+
+          // Advance along route if fuel & gas available
+          if (zep.fuel > 1 && zep.gas > 1) {
+            const pace = (zep.speedKnots / 180) * effectiveSpeedFactor / distMap;
+            zep.progress += pace * simDeltaDays;
+
+            if (zep.progress >= 1) {
+              // Arrived at destination! Calculate trip revenue
+              zep.progress = 0;
+              zep.tripsCompleted += 1;
+
+              // Hub feeder bonus
+              const feederBonus = FEEDER_LINKS.reduce((acc, fl) => {
+                if (fl.from === dest.id || fl.to === dest.id) {
+                  return acc + fl.bonusPax * 65 + fl.bonusCargo * 0.4;
+                }
+                return acc;
+              }, 0);
+
+              const safetyFactor = 0.65 + (zep.hull / 100) * 0.35 + (zep.gasType === "helium" || zep.gasType === "hybrid" ? 0.15 : 0);
+              const paxLoad = Math.min(zep.paxCap, Math.round(dest.paxDemand * era.demandMult * (0.6 + state.reputation / 140)));
+              const paxRev = paxLoad * (140 + zep.baseLuxury * 1.4) * era.luxuryMult * safetyFactor;
+              const cargoRev = (zep.cargoCapKg * 0.22 + feederBonus) * era.demandMult;
+              const opCost = (420 + dest.mastLevel * 90) * feederDiscount;
+              const netTrip = Math.round(paxRev + cargoRev - opCost);
+
+              state.cash += netTrip;
+              zep.lastIncome = netTrip;
+              state.reputation = Math.min(100, Number((state.reputation + 0.35).toFixed(2)));
+              SoundFX.cash();
+              pushLog("ROUTE", `${zep.name} completed run to ${dest.name} (${paxLoad} pax) — Net +$${netTrip.toLocaleString()}.`);
+
+              // Swap origin & destination for round-trip continuity
+              zep.originHubId = dest.id;
+              zep.destHubId = origin.id;
+            }
+          } else {
+            zep.lastIncome = 0;
+          }
+
+          // Interpolate position & heading
+          const curOrigin = getHubById(zep.originHubId);
+          const curDest = getHubById(zep.destHubId);
+          zep.x = curOrigin.x + (curDest.x - curOrigin.x) * zep.progress;
+          zep.y = curOrigin.y + (curDest.y - curOrigin.y) * zep.progress;
+          zep.heading = Math.atan2(curDest.y - curOrigin.y, curDest.x - curOrigin.x);
+
+          zep.trail.push({ x: zep.x, y: zep.y });
+          if (zep.trail.length > 26) zep.trail.shift();
+        });
+
+        // 3) Weekly cycle: hub gas/fuel production, contracts, dividends & stock ticks
+        state.weekAccumulator += simDeltaDays;
+        while (state.weekAccumulator >= 7) {
+          state.weekAccumulator -= 7;
+          processWeeklyTick(era, gasDiscount);
+        }
+      }
+
+      function processWeeklyTick(era, gasDiscount) {
+        // Hub production & modest auto-replenishment
+        state.hubs.forEach((h) => {
+          const prodGas = (28 + h.mastLevel * 18) * (h.owned ? 1.25 : 0.7);
+          const prodFuel = (30 + h.mastLevel * 16) * (h.owned ? 1.25 : 0.7);
+          h.gasStorage = Math.min(h.gasMax, h.gasStorage + prodGas);
+          h.fuelStorage = Math.min(h.fuelMax, h.fuelStorage + prodFuel);
+        });
+
+        // Active contracts
+        const remainingContracts = [];
+        for (const c of state.activeContracts) {
+          c.daysLeft -= 7;
+          if (c.payoutPerWeek > 0) {
+            state.cash += c.payoutPerWeek;
+          }
+          if (c.gasBonusPerWeek > 0 || c.fuelBonusPerWeek > 0) {
+            const ownedHubs = state.hubs.filter((h) => h.owned);
+            if (ownedHubs.length > 0) {
+              const perHubGas = c.gasBonusPerWeek / ownedHubs.length;
+              const perHubFuel = c.fuelBonusPerWeek / ownedHubs.length;
+              ownedHubs.forEach((h) => {
+                h.gasStorage = Math.min(h.gasMax, h.gasStorage + perHubGas);
+                h.fuelStorage = Math.min(h.fuelMax, h.fuelStorage + perHubFuel);
+              });
+            }
+          }
+          if (c.daysLeft > 0) {
+            remainingContracts.push(c);
+          } else {
+            state.reputation = Math.min(100, state.reputation + c.repDelta);
+            pushLog("CONTRACT", `Contract fulfilled: "${c.title}" (+${c.repDelta} Reputation).`);
+          }
+        }
+        state.activeContracts = remainingContracts;
+
+        // Stock fluctuations, dividends & M&A perks
+        let totalDividends = 0;
+        state.companies.forEach((comp) => {
+          comp.prevPrice = comp.price;
+          const eraBias = era.warActive && comp.sector.includes("Gas") ? 0.03 : 0.004;
+          const crashBias = era.id === "interwar" && yearBetween(getSimDate(state.simDays).getUTCFullYear(), 1929, 1932) ? -0.025 : 0;
+          const pctChange = (Math.random() - 0.48 + eraBias + crashBias) * 0.09;
+          comp.price = Math.max(6, Number((comp.price * (1 + pctChange)).toFixed(2)));
+          comp.history.push(comp.price);
+          if (comp.history.length > 36) comp.history.shift();
+
+          if (comp.playerShares > 0) {
+            const tier = getStakeTier(comp);
+            const divMult = tier.pct >= 51 ? 1.2 : 1.0;
+            totalDividends += comp.playerShares * (comp.dividendPerShare * 0.25) * divMult;
+          }
+        });
+
+        if (totalDividends >= 1) {
+          const divRounded = Math.round(totalDividends);
+          state.cash += divRounded;
+        }
+
+        // Prevent unrecoverable bankruptcy in prototype by offering emergency state bailout loan if < -$25,000
+        if (state.cash < -25000) {
+          state.cash += 75000;
+          state.reputation = Math.max(10, state.reputation - 8);
+          SoundFX.alert();
+          pushLog("FINANCE", "Emergency Reconstruction Credit (+$75,000) issued at cost of -8 Reputation.");
+          showToast("Emergency Credit Issued (+$75,000, -8 Rep) to keep operations afloat.");
+        }
+
+        // Keep unused gasDiscount reference clean
+        void gasDiscount;
+      }
+
+      function yearBetween(y, a, b) {
+        return y >= a && y <= b;
+      }
+
+      /* =====================================================================
+         6. PLAYER COMMANDS (FLEET, HUBS, STOCKS, CONTRACTS, SANDBOX, SAVE)
+         ===================================================================== */
+      function buyAirship(blueprintId) {
+        const bp = AIRSHIP_BLUEPRINTS.find((b) => b.id === blueprintId);
+        if (!bp) return;
+        const year = getSimDate(state.simDays).getUTCFullYear();
+        if (bp.sandboxOnly && !state.sandboxUnlocked) {
+          showToast("Unlock Extended Golden-Age Sandbox first to build hybrid giants.");
+          return;
+        }
+        if (year < bp.unlockYear) {
+          showToast(`${bp.name} unlocks in ${bp.unlockYear}.`);
+          return;
+        }
+        if (state.cash < bp.cost) {
+          showToast("Insufficient funds to build this airship.");
+          return;
+        }
+
+        const ownedHub = state.hubs.find((h) => h.owned) || state.hubs[0];
+        const otherHub = state.hubs.find((h) => h.id !== ownedHub.id) || state.hubs[1];
+
+        state.cash -= bp.cost;
+        const newZep = {
+          id: "zep_" + Date.now().toString(36) + "_" + Math.floor(Math.random() * 99),
+          name: `${bp.name} #${state.zeppelins.length + 1}`,
+          blueprintId: bp.id,
+          x: ownedHub.x,
+          y: ownedHub.y,
+          heading: 0,
+          altitudeBand: "Medium (1,500m)",
+          gasType: state.sandboxUnlocked ? "hybrid" : year >= 1922 && !state.heliumCrisisTriggered ? "helium" : "hydrogen",
+          fuel: bp.fuelCap,
+          fuelCap: bp.fuelCap,
+          gas: bp.gasCap,
+          gasCap: bp.gasCap,
+          hull: 100,
+          speedKnots: bp.speedKnots,
+          paxCap: bp.paxCap,
+          cargoCapKg: bp.cargoCapKg,
+          baseSafety: bp.baseSafety,
+          baseLuxury: bp.baseLuxury,
+          originHubId: ownedHub.id,
+          destHubId: otherHub.id,
+          progress: 0,
+          trail: [{ x: ownedHub.x, y: ownedHub.y }],
+          tripsCompleted: 0,
+          lastIncome: 0
+        };
+
+        state.zeppelins.push(newZep);
+        state.selectedZeppelinId = newZep.id;
+        SoundFX.cash();
+        pushLog("FLEET", `Commissioned ${newZep.name} (${bp.className}) for $${bp.cost.toLocaleString()}.`);
+        renderAll();
+      }
+
+      function upgradeHub(hubId) {
+        const hub = getHubById(hubId);
+        const cost = hub.owned ? hub.mastLevel * 35000 : 55000;
+        if (state.cash < cost) {
+          showToast(`Need $${cost.toLocaleString()} for hub operation.`);
+          return;
+        }
+        state.cash -= cost;
+        if (!hub.owned) {
+          hub.owned = true;
+          pushLog("HUB", `Acquired & opened mooring hub at ${hub.name} ($${cost.toLocaleString()}).`);
+        } else {
+          hub.mastLevel += 1;
+          hub.gasMax += 350;
+          hub.fuelMax += 350;
+          hub.gasStorage = Math.min(hub.gasMax, hub.gasStorage + 250);
+          hub.fuelStorage = Math.min(hub.fuelMax, hub.fuelStorage + 250);
+          pushLog("HUB", `Upgraded ${hub.name} to Mooring Mast Lv.${hub.mastLevel} & expanded gas/fuel depots.`);
+        }
+        SoundFX.cash();
+        renderAll();
+      }
+
+      function resupplyHub(hubId) {
+        const hub = getHubById(hubId);
+        const era = getCurrentEra(state);
+        const gasDisc = hasBoardOrBetter("Gas") ? 0.82 : 1.0;
+        const missingGas = Math.max(0, hub.gasMax - hub.gasStorage);
+        const missingFuel = Math.max(0, hub.fuelMax - hub.fuelStorage);
+        const cost = Math.round((missingGas * 28 + missingFuel * 22) * era.gasCostMult * gasDisc);
+        if (cost <= 0) {
+          showToast(`${hub.name} depots are already full.`);
+          return;
+        }
+        if (state.cash < cost) {
+          showToast(`Need $${cost.toLocaleString()} to top up gas & fuel.`);
+          return;
+        }
+        state.cash -= cost;
+        hub.gasStorage = hub.gasMax;
+        hub.fuelStorage = hub.fuelMax;
+        SoundFX.cash();
+        pushLog("LOGISTICS", `Topped up gas & fuel reserves at ${hub.name} ($${cost.toLocaleString()}).`);
+        renderAll();
+      }
+
+      function tradeShares(companyId, deltaShares) {
+        const comp = state.companies.find((c) => c.id === companyId);
+        if (!comp) return;
+
+        if (deltaShares > 0) {
+          const maxBuyable = comp.totalShares - comp.playerShares;
+          const qty = Math.min(deltaShares, maxBuyable);
+          if (qty <= 0) {
+            showToast(`You already hold 100% of ${comp.name}.`);
+            return;
+          }
+          const cost = Math.round(qty * comp.price);
+          if (state.cash < cost) {
+            showToast(`Insufficient funds for ${qty} shares ($${cost.toLocaleString()}).`);
+            return;
+          }
+          state.cash -= cost;
+          comp.playerShares += qty;
+          if (comp.playerShares >= comp.totalShares && !comp.acquired) {
+            comp.acquired = true;
+            state.reputation = Math.min(100, state.reputation + 4);
+            pushLog("M&A", `Full Acquisition completed: ${comp.name} merged into your empire (+4 Rep).`);
+          } else {
+            pushLog("STOCKS", `Bought ${qty} shares of ${comp.name} @ $${comp.price.toFixed(2)}.`);
+          }
+          SoundFX.cash();
+        } else {
+          const qty = Math.min(Math.abs(deltaShares), comp.playerShares);
+          if (qty <= 0) {
+            showToast(`No shares of ${comp.name} to sell.`);
+            return;
+          }
+          const proceeds = Math.round(qty * comp.price * 0.99); // 1% broker fee
+          state.cash += proceeds;
+          comp.playerShares -= qty;
+          if (comp.playerShares < comp.totalShares) comp.acquired = false;
+          pushLog("STOCKS", `Sold ${qty} shares of ${comp.name} for $${proceeds.toLocaleString()}.`);
+          SoundFX.click();
+        }
+        renderAll();
+      }
+
+      function signContract(templateId) {
+        const tpl = CONTRACT_TEMPLATES.find((t) => t.id === templateId);
+        if (!tpl) return;
+        if (state.activeContracts.some((c) => c.templateId === tpl.id)) {
+          showToast(`"${tpl.title}" is already active.`);
+          return;
+        }
+        if (state.cash < tpl.upfrontCost) {
+          showToast(`Need $${tpl.upfrontCost.toLocaleString()} upfront capital.`);
+          return;
+        }
+        state.cash -= tpl.upfrontCost;
+        state.activeContracts.push({
+          id: "ct_" + Date.now().toString(36),
+          templateId: tpl.id,
+          title: tpl.title,
+          type: tpl.type,
+          daysLeft: tpl.durationDays,
+          payoutPerWeek: tpl.payoutPerWeek,
+          gasBonusPerWeek: tpl.gasBonusPerWeek,
+          fuelBonusPerWeek: tpl.fuelBonusPerWeek,
+          repDelta: tpl.repDelta
+        });
+        SoundFX.cash();
+        pushLog("CONTRACT", `Signed "${tpl.title}" (${tpl.durationDays} days).`);
+        renderAll();
+      }
+
+      function unlockSandbox() {
+        const unlockCost = 120000;
+        if (state.sandboxUnlocked) return;
+        if (state.cash < unlockCost) {
+          showToast(`Need $${unlockCost.toLocaleString()} to fund Extended Golden-Age Sandbox transition.`);
+          return;
+        }
+        state.cash -= unlockCost;
+        state.sandboxUnlocked = true;
+        state.currentEraId = "sandbox";
+        state.reputation = Math.min(100, state.reputation + 10);
+        SoundFX.era();
+        pushLog("SANDBOX", "Extended Golden-Age Sandbox unlocked! Hybrid/Diesel-Electric giants & long-term global cycles active.");
+        showToast("Extended Golden-Age Sandbox Unlocked! Aetherion Sovereign blueprint available in Fleet.");
+        renderAll();
+      }
+
+      function saveGame() {
+        try {
+          localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+          SoundFX.click();
+          showToast(`Saved game at ${formatDate(state.simDays)}.`);
+        } catch (err) {
+          showToast("Unable to save game to browser storage.");
+        }
+      }
+
+      function loadGame() {
+        try {
+          const raw = localStorage.getItem(SAVE_KEY);
+          if (!raw) {
+            showToast("No saved game found in localStorage.");
+            return;
+          }
+          const parsed = JSON.parse(raw);
+          if (!parsed || !Array.isArray(parsed.zeppelins) || !Array.isArray(parsed.hubs)) {
+            showToast("Save data appears corrupted.");
+            return;
+          }
+          state = Object.assign(createInitialState(), parsed);
+          applyTheme(state.theme);
+          SoundFX.click();
+          pushLog("SYSTEM", `Loaded save from ${formatDate(state.simDays)}.`);
+          showToast(`Loaded save from ${formatDate(state.simDays)}.`);
+          renderAll();
+        } catch (err) {
+          showToast("Failed to parse saved game.");
+        }
+      }
+
+      /* =====================================================================
+         7. INTERACTIVE 2D WORLD MAP RENDERER (PAN, ZOOM, WEATHER, FEEDERS)
+         ===================================================================== */
+      const mapView = {
+        zoom: 1,
+        panX: 0,
+        panY: 0,
+        dragging: false,
+        dragStartX: 0,
+        dragStartY: 0,
+        movedDuringDrag: false
+      };
+
+      const canvas = document.getElementById("world-canvas");
+      const ctx = canvas.getContext("2d");
+      const mapContainer = document.getElementById("map-container");
+
+      function resizeCanvas() {
+        const rect = mapContainer.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.max(300, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(240, Math.floor(rect.height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function worldToScreen(nx, ny) {
+        const w = mapContainer.clientWidth;
+        const h = mapContainer.clientHeight;
+        const cx = w * 0.5;
+        const cy = h * 0.5;
+        return {
+          x: cx + (nx * w - cx) * mapView.zoom + mapView.panX,
+          y: cy + (ny * h - cy) * mapView.zoom + mapView.panY
+        };
+      }
+
+      function screenToWorld(sx, sy) {
+        const w = mapContainer.clientWidth;
+        const h = mapContainer.clientHeight;
+        const cx = w * 0.5;
+        const cy = h * 0.5;
+        return {
+          nx: ((sx - mapView.panX - cx) / mapView.zoom + cx) / w,
+          ny: ((sy - mapView.panY - cy) / mapView.zoom + cy) / h
+        };
+      }
+
+      function drawStylizedContinents(w, h) {
+        const styles = getComputedStyle(document.documentElement);
+        const ocean = styles.getPropertyValue("--canvas-ocean").trim();
+        const land = styles.getPropertyValue("--canvas-land").trim();
+        const landStroke = styles.getPropertyValue("--canvas-land-stroke").trim();
+        const grid = styles.getPropertyValue("--canvas-grid").trim();
+
+        ctx.fillStyle = ocean;
+        ctx.fillRect(0, 0, w, h);
+
+        // Latitude / Longitude grid
+        ctx.strokeStyle = grid;
+        ctx.lineWidth = 1;
+        for (let i = 1; i < 8; i++) {
+          const gx = (w / 8) * i;
+          ctx.beginPath();
+          ctx.moveTo(gx, 0);
+          ctx.lineTo(gx, h);
+          ctx.stroke();
+        }
+        for (let j = 1; j < 6; j++) {
+          const gy = (h / 6) * j;
+          ctx.beginPath();
+          ctx.moveTo(0, gy);
+          ctx.lineTo(w, gy);
+          ctx.stroke();
+        }
+
+        // Stylized normalized continent polygons
+        const continents = [
+          // North America
+          [[0.07, 0.16], [0.31, 0.15], [0.35, 0.28], [0.27, 0.42], [0.19, 0.41], [0.11, 0.28]],
+          // South America
+          [[0.26, 0.46], [0.38, 0.52], [0.41, 0.68], [0.31, 0.87], [0.27, 0.72]],
+          // Europe & Asia
+          [[0.44, 0.15], [0.89, 0.15], [0.92, 0.46], [0.78, 0.54], [0.64, 0.46], [0.54, 0.36], [0.43, 0.35]],
+          // Africa
+          [[0.44, 0.38], [0.61, 0.40], [0.63, 0.62], [0.54, 0.78], [0.46, 0.62]]
+        ];
+
+        ctx.fillStyle = land;
+        ctx.strokeStyle = landStroke;
+        ctx.lineWidth = 1.5;
+
+        continents.forEach((poly) => {
+          ctx.beginPath();
+          poly.forEach(([px, py], idx) => {
+            const pt = worldToScreen(px, py);
+            if (idx === 0) ctx.moveTo(pt.x, pt.y);
+            else ctx.lineTo(pt.x, pt.y);
+          });
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        });
+      }
+
+      function renderMap() {
+        const w = mapContainer.clientWidth;
+        const h = mapContainer.clientHeight;
+        if (w <= 0 || h <= 0) return;
+
+        drawStylizedContinents(w, h);
+
+        // Multimodal Feeder Lines
+        if (state.showFeeders) {
+          FEEDER_LINKS.forEach((fl) => {
+            const h1 = getHubById(fl.from);
+            const h2 = getHubById(fl.to);
+            const p1 = worldToScreen(h1.x, h1.y);
+            const p2 = worldToScreen(h2.x, h2.y);
+
+            ctx.save();
+            ctx.setLineDash([5, 5]);
+            ctx.strokeStyle = state.theme === "sepia" ? "rgba(38, 86, 112, 0.5)" : "rgba(56, 189, 248, 0.45)";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(p1.x, p1.y);
+            ctx.lineTo(p2.x, p2.y);
+            ctx.stroke();
+            ctx.restore();
+          });
+        }
+
+        // Airship Active Route Lines
+        state.zeppelins.forEach((zep) => {
+          const o = getHubById(zep.originHubId);
+          const d = getHubById(zep.destHubId);
+          const po = worldToScreen(o.x, o.y);
+          const pd = worldToScreen(d.x, d.y);
+          const isSelected = zep.id === state.selectedZeppelinId;
+
+          ctx.strokeStyle = isSelected ? "#d97706" : "rgba(139, 58, 30, 0.35)";
+          ctx.lineWidth = isSelected ? 2.2 : 1.2;
+          ctx.beginPath();
+          ctx.moveTo(po.x, po.y);
+          ctx.lineTo(pd.x, pd.y);
+          ctx.stroke();
+
+          // Trail
+          if (zep.trail.length > 1) {
+            ctx.strokeStyle = isSelected ? "rgba(217, 119, 6, 0.75)" : "rgba(139, 58, 30, 0.45)";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            zep.trail.forEach((pt, idx) => {
+              const sp = worldToScreen(pt.x, pt.y);
+              if (idx === 0) ctx.moveTo(sp.x, sp.y);
+              else ctx.lineTo(sp.x, sp.y);
+            });
+            ctx.stroke();
+          }
+        });
+
+        // Dynamic Weather Cells & Wind Vectors
+        if (state.showWeather) {
+          state.weatherCells.forEach((cell) => {
+            const p = worldToScreen(cell.x, cell.y);
+            const r = cell.radius * Math.min(w, h) * mapView.zoom;
+
+            ctx.save();
+            ctx.fillStyle = cell.storm ? "rgba(158, 42, 43, 0.14)" : "rgba(44, 94, 79, 0.13)";
+            ctx.strokeStyle = cell.storm ? "rgba(158, 42, 43, 0.45)" : "rgba(44, 94, 79, 0.4)";
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Wind arrow inside cell
+            const angle = Math.atan2(cell.vy, cell.vx);
+            ctx.translate(p.x, p.y);
+            ctx.rotate(angle);
+            ctx.strokeStyle = cell.storm ? "#9e2a2b" : "#2c5e4f";
+            ctx.beginPath();
+            ctx.moveTo(-10, 0);
+            ctx.lineTo(10, 0);
+            ctx.lineTo(5, -4);
+            ctx.moveTo(10, 0);
+            ctx.lineTo(5, 4);
+            ctx.stroke();
+            ctx.restore();
+          });
+        }
+
+        // Hubs
+        state.hubs.forEach((hub) => {
+          const p = worldToScreen(hub.x, hub.y);
+          const isSel = hub.id === state.selectedHubId;
+
+          ctx.fillStyle = hub.owned ? "#15803d" : "#64748b";
+          ctx.strokeStyle = isSel ? "#f59e0b" : "#ffffff";
+          ctx.lineWidth = isSel ? 2.5 : 1.5;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, hub.owned ? 6.5 : 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.font = "600 11px Inter, sans-serif";
+          ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--text-main").trim();
+          ctx.fillText(hub.name, p.x + 9, p.y + 4);
+        });
+
+        // Zeppelins (hull + altitude ring)
+        state.zeppelins.forEach((zep) => {
+          const p = worldToScreen(zep.x, zep.y);
+          const isSel = zep.id === state.selectedZeppelinId;
+
+          ctx.save();
+          ctx.translate(p.x, p.y);
+
+          // Altitude indicator ring
+          const ringR = zep.altitudeBand.startsWith("High") ? 13 : zep.altitudeBand.startsWith("Low") ? 7 : 10;
+          ctx.strokeStyle = isSel ? "#f59e0b" : "rgba(180, 83, 9, 0.55)";
+          ctx.lineWidth = isSel ? 2 : 1;
+          ctx.beginPath();
+          ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.rotate(zep.heading);
+          // Stylized cigar-shaped zeppelin icon
+          ctx.fillStyle = isSel ? "#ea580c" : "#8b3a1e";
+          ctx.strokeStyle = "#fffbeb";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 10, 4.2, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+
+          ctx.font = "bold 10px Inter, sans-serif";
+          ctx.fillStyle = isSel ? "#d97706" : getComputedStyle(document.documentElement).getPropertyValue("--text-main").trim();
+          ctx.fillText(zep.name, p.x - 18, p.y - 14);
+        });
+      }
+
+      // Map Pointer Interactions (Click select + Drag pan)
+      canvas.addEventListener("mousedown", (e) => {
+        mapView.dragging = true;
+        mapView.movedDuringDrag = false;
+        mapView.dragStartX = e.clientX - mapView.panX;
+        mapView.dragStartY = e.clientY - mapView.panY;
+      });
+
+      window.addEventListener("mousemove", (e) => {
+        if (!mapView.dragging) return;
+        const nx = e.clientX - mapView.dragStartX;
+        const ny = e.clientY - mapView.dragStartY;
+        if (Math.hypot(nx - mapView.panX, ny - mapView.panY) > 4) {
+          mapView.movedDuringDrag = true;
+        }
+        mapView.panX = nx;
+        mapView.panY = ny;
+        renderMap();
+      });
+
+      window.addEventListener("mouseup", (e) => {
+        if (!mapView.dragging) return;
+        mapView.dragging = false;
+        if (!mapView.movedDuringDrag) {
+          const rect = canvas.getBoundingClientRect();
+          const sx = e.clientX - rect.left;
+          const sy = e.clientY - rect.top;
+          handleMapClick(sx, sy);
+        }
+      });
+
+      canvas.addEventListener(
+        "wheel",
+        (e) => {
+          e.preventDefault();
+          const factor = e.deltaY < 0 ? 1.15 : 0.87;
+          mapView.zoom = Math.max(0.75, Math.min(2.8, Number((mapView.zoom * factor).toFixed(2))));
+          renderMap();
+        },
+        { passive: false }
+      );
+
+      function handleMapClick(sx, sy) {
+        // Check zeppelins first
+        for (const zep of state.zeppelins) {
+          const p = worldToScreen(zep.x, zep.y);
+          if (Math.hypot(sx - p.x, sy - p.y) <= 15) {
+            state.selectedZeppelinId = zep.id;
+            state.activeTab = "fleet";
+            SoundFX.click();
+            renderAll();
+            return;
+          }
+        }
+        // Check hubs
+        for (const hub of state.hubs) {
+          const p = worldToScreen(hub.x, hub.y);
+          if (Math.hypot(sx - p.x, sy - p.y) <= 13) {
+            state.selectedHubId = hub.id;
+            state.activeTab = "hubs";
+            SoundFX.click();
+            renderAll();
+            return;
+          }
+        }
+      }
+
+      /* =====================================================================
+         8. UI RENDERING (HUD, LOG, TABS: FLEET, HUBS, STOCKS, CONTRACTS, ERA)
+         ===================================================================== */
+      function applyTheme(theme) {
+        state.theme = theme;
+        document.documentElement.setAttribute("data-theme", theme === "modern" ? "modern" : "sepia");
+        const btn = document.getElementById("btn-theme");
+        if (btn) btn.textContent = theme === "modern" ? "Modern UI" : "Sepia UI";
+        renderMap();
+      }
+
+      function renderHud() {
+        const era = getCurrentEra(state);
+        document.getElementById("era-badge").textContent = era.name;
+        document.getElementById("era-subtitle").textContent = era.subtitle;
+        document.getElementById("hud-date").textContent = formatDate(state.simDays);
+
+        const cashEl = document.getElementById("hud-cash");
+        cashEl.textContent = `$${Math.round(state.cash).toLocaleString()}`;
+        cashEl.className = `font-mono font-bold ${state.cash >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-600"}`;
+
+        document.getElementById("hud-rep").textContent = `${Math.round(state.reputation)}%`;
+
+        document.querySelectorAll(".speed-btn").forEach((btn) => {
+          const spd = Number(btn.getAttribute("data-speed"));
+          const active = state.speed === spd;
+          btn.className = `speed-btn px-2 py-0.5 rounded text-xs font-semibold ${
+            active ? "btn-primary" : "text-muted-theme hover:text-current"
+          }`;
+        });
+
+        const selZep = state.zeppelins.find((z) => z.id === state.selectedZeppelinId);
+        const selHub = getHubById(state.selectedHubId);
+        document.getElementById("map-selection-label").textContent = selZep
+          ? `Zeppelin: ${selZep.name} (${selZep.altitudeBand.split(" ")[0]} Alt)`
+          : `Hub: ${selHub.name}`;
+      }
+
+      function renderLog() {
+        const el = document.getElementById("event-log");
+        el.innerHTML = state.logs
+          .map(
+            (item) => `
+          <div class="flex items-start gap-2 py-0.5 border-b border-theme/40 last:border-b-0">
+            <span class="font-mono text-[10px] text-muted-theme shrink-0">${escapeHtml(item.dateStr)}</span>
+            <span class="text-[10px] font-bold px-1.5 rounded bg-amber-900/10 shrink-0">${escapeHtml(item.category)}</span>
+            <span class="text-xs leading-snug">${escapeHtml(item.text)}</span>
+          </div>
+        `
+          )
+          .join("");
+      }
+
+      function renderTabs() {
+        document.querySelectorAll(".tab-btn").forEach((btn) => {
+          const isAct = btn.getAttribute("data-tab") === state.activeTab;
+          btn.className = `tab-btn py-2.5 px-1 text-center border-b-2 transition-colors ${
+            isAct ? "border-amber-700 font-bold" : "border-transparent text-muted-theme hover:text-current"
+          }`;
+        });
+
+        const container = document.getElementById("tab-content");
+        if (state.activeTab === "fleet") container.innerHTML = buildFleetTab();
+        else if (state.activeTab === "hubs") container.innerHTML = buildHubsTab();
+        else if (state.activeTab === "market") container.innerHTML = buildMarketTab();
+        else if (state.activeTab === "contracts") container.innerHTML = buildContractsTab();
+        else if (state.activeTab === "history") container.innerHTML = buildHistoryTab();
+
+        bindTabEvents(container);
+      }
+
+      function buildFleetTab() {
+        const zep = state.zeppelins.find((z) => z.id === state.selectedZeppelinId) || state.zeppelins[0];
+        const year = getSimDate(state.simDays).getUTCFullYear();
+
+        const zepListHtml = state.zeppelins
+          .map((z) => {
+            const active = zep && z.id === zep.id;
+            return `
+            <button data-select-zep="${z.id}" class="w-full text-left p-2 rounded-lg border transition ${
+              active ? "panel-sub border-amber-700 font-semibold" : "panel-card hover:opacity-95"
+            }">
+              <div class="flex items-center justify-between">
+                <span class="text-xs sm:text-sm">${escapeHtml(z.name)}</span>
+                <span class="text-[11px] font-mono">Hull ${Math.round(z.hull)}%</span>
+              </div>
+              <div class="text-[11px] text-muted-theme flex justify-between mt-0.5">
+                <span>${getHubById(z.originHubId).name} → ${getHubById(z.destHubId).name}</span>
+                <span>Fuel ${Math.round(z.fuel)}% • Gas ${Math.round(z.gas)}%</span>
+              </div>
+            </button>
+          `;
+          })
+          .join("");
+
+        const inspectorHtml = zep
+          ? `
+          <div class="panel-sub p-2.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <div class="font-bold text-sm">${escapeHtml(zep.name)}</div>
+              <span class="text-[11px] font-mono">Trips: ${zep.tripsCompleted} • Last: +$${zep.lastIncome.toLocaleString()}</span>
+            </div>
+
+            <div class="grid grid-cols-3 gap-1.5 text-[11px] font-mono">
+              <div class="panel-card p-1.5">Fuel: <b>${Math.round(zep.fuel)}/${zep.fuelCap}</b></div>
+              <div class="panel-card p-1.5">Gas: <b>${Math.round(zep.gas)}/${zep.gasCap}</b></div>
+              <div class="panel-card p-1.5">Hull: <b>${Math.round(zep.hull)}%</b></div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] text-muted-theme mb-0.5">Destination Hub</label>
+                <select id="zep-dest-select" class="themed-input w-full px-2 py-1 text-xs">
+                  ${state.hubs
+                    .filter((h) => h.id !== zep.originHubId)
+                    .map((h) => `<option value="${h.id}" ${h.id === zep.destHubId ? "selected" : ""}>${h.name} (${h.region})</option>`)
+                    .join("")}
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-[11px] text-muted-theme mb-0.5">Altitude / Trim</label>
+                <select id="zep-alt-select" class="themed-input w-full px-2 py-1 text-xs">
+                  <option value="Low (600m)" ${zep.altitudeBand.startsWith("Low") ? "selected" : ""}>Low (600m) — Economy</option>
+                  <option value="Medium (1,500m)" ${zep.altitudeBand.startsWith("Medium") ? "selected" : ""}>Medium (1,500m) — Balanced</option>
+                  <option value="High (2,800m)" ${zep.altitudeBand.startsWith("High") ? "selected" : ""}>High (2,800m) — Fast / Storm-Safe</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-[11px] text-muted-theme mb-0.5">Lifting Gas</label>
+                <select id="zep-gas-select" class="themed-input w-full px-2 py-1 text-xs">
+                  <option value="hydrogen" ${zep.gasType === "hydrogen" ? "selected" : ""}>Hydrogen (Cheap, Higher Risk)</option>
+                  <option value="helium" ${zep.gasType === "helium" ? "selected" : ""}>Helium (Safe, Lower Lift)</option>
+                  ${state.sandboxUnlocked ? `<option value="hybrid" ${zep.gasType === "hybrid" ? "selected" : ""}>Sandbox Hybrid Lift</option>` : ""}
+                </select>
+              </div>
+
+              <div class="flex items-end">
+                <button id="btn-repair-zep" class="btn-secondary w-full py-1 px-2 text-xs font-semibold">
+                  Refuel & Repair ($${Math.max(500, Math.round((100 - zep.hull) * 350 + (zep.fuelCap - zep.fuel) * 18 + (zep.gasCap - zep.gas) * 22)).toLocaleString()})
+                </button>
+              </div>
+            </div>
+          </div>
+        `
+          : "";
+
+        const shipyardHtml = AIRSHIP_BLUEPRINTS.map((bp) => {
+          const lockedYear = year < bp.unlockYear;
+          const lockedSandbox = bp.sandboxOnly && !state.sandboxUnlocked;
+          const disabled = lockedYear || lockedSandbox || state.cash < bp.cost;
+          const statusNote = lockedSandbox
+            ? "Requires Sandbox"
+            : lockedYear
+            ? `Unlocks ${bp.unlockYear}`
+            : `Pax ${bp.paxCap} • Cargo ${bp.cargoCapKg}kg`;
+
+          return `
+            <div class="panel-card p-2 flex items-center justify-between gap-2">
+              <div>
+                <div class="font-semibold text-xs sm:text-sm">${escapeHtml(bp.name)} <span class="text-[11px] text-muted-theme">(${escapeHtml(bp.className)})</span></div>
+                <div class="text-[11px] text-muted-theme">${statusNote} • ${bp.speedKnots} kt</div>
+              </div>
+              <button data-buy-bp="${bp.id}" class="btn-primary px-2.5 py-1.5 text-xs font-semibold shrink-0" ${disabled ? "disabled" : ""}>
+                $${(bp.cost / 1000).toFixed(0)}k Build
+              </button>
+            </div>
+          `;
+        }).join("");
+
+        return `
+          <div class="space-y-2">
+            <div class="text-xs font-bold uppercase tracking-wider text-muted-theme">Active Fleet (${state.zeppelins.length})</div>
+            <div class="space-y-1.5">${zepListHtml}</div>
+          </div>
+          ${inspectorHtml}
+          <div class="space-y-1.5">
+            <div class="text-xs font-bold uppercase tracking-wider text-muted-theme">Shipyard & Airship Blueprints</div>
+            ${shipyardHtml}
+          </div>
+        `;
+      }
+
+      function buildHubsTab() {
+        const hubsHtml = state.hubs
+          .map((h) => {
+            const isSel = h.id === state.selectedHubId;
+            const actionCost = h.owned ? h.mastLevel * 35000 : 55000;
+            return `
+              <div data-select-hub="${h.id}" class="p-2.5 rounded-lg border space-y-1.5 cursor-pointer ${
+                isSel ? "panel-sub border-amber-700" : "panel-card"
+              }">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <span class="font-bold text-sm">${escapeHtml(h.name)}</span>
+                    <span class="text-[11px] text-muted-theme ml-1">(${escapeHtml(h.region)})</span>
+                  </div>
+                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded ${
+                    h.owned ? "bg-emerald-700/15 text-emerald-700 dark:text-emerald-400" : "bg-slate-500/15"
+                  }">
+                    ${h.owned ? `Owned • Mast Lv.${h.mastLevel}` : "Available Hub"}
+                  </span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-1.5 text-[11px] font-mono">
+                  <div>Gas: ${Math.round(h.gasStorage)}/${h.gasMax}</div>
+                  <div>Fuel: ${Math.round(h.fuelStorage)}/${h.fuelMax}</div>
+                </div>
+
+                <div class="text-[11px] text-muted-theme">
+                  Links: ${[h.railSpur ? "Rail Spur" : null, h.seaLink ? "Sea Port" : null, h.feederPlane ? "Mail Plane" : null]
+                    .filter(Boolean)
+                    .join(" • ") || "Basic Mooring"}
+                </div>
+
+                <div class="flex flex-wrap gap-1.5 pt-1">
+                  <button data-upgrade-hub="${h.id}" class="btn-primary px-2.5 py-1 text-xs font-semibold" ${state.cash < actionCost ? "disabled" : ""}>
+                    ${h.owned ? `Upgrade Mast ($${(actionCost / 1000).toFixed(0)}k)` : `Open Hub ($${(actionCost / 1000).toFixed(0)}k)`}
+                  </button>
+                  <button data-resupply-hub="${h.id}" class="btn-secondary px-2.5 py-1 text-xs font-semibold">
+                    Top Up Gas & Fuel
+                  </button>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+
+        const feedersHtml = FEEDER_LINKS.map(
+          (fl) => `
+          <div class="panel-card p-2 text-xs flex items-center justify-between">
+            <div>
+              <div class="font-semibold">${getHubById(fl.from).name} ↔ ${getHubById(fl.to).name}</div>
+              <div class="text-[11px] text-muted-theme">${escapeHtml(fl.mode)}</div>
+            </div>
+            <div class="text-[11px] font-mono text-right">+${fl.bonusPax} pax<br/>+${fl.bonusCargo} kg</div>
+          </div>
+        `
+        ).join("");
+
+        return `
+          <div class="space-y-2">
+            <div class="text-xs font-bold uppercase tracking-wider text-muted-theme">Mooring Hubs & Gas Depots</div>
+            ${hubsHtml}
+          </div>
+          <div class="space-y-1.5">
+            <div class="text-xs font-bold uppercase tracking-wider text-muted-theme">Multimodal Rail, Sea & Plane Feeders</div>
+            ${feedersHtml}
+          </div>
+        `;
+      }
+
+      function buildMarketTab() {
+        return state.companies
+          .map((c) => {
+            const tier = getStakeTier(c);
+            const diff = c.price - c.prevPrice;
+            const diffStr = `${diff >= 0 ? "+" : ""}${diff.toFixed(2)}`;
+            const svgSpark = buildSparklineSvg(c.history, diff >= 0);
+
+            return `
+              <div class="panel-card p-2.5 space-y-2">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="font-bold text-sm">${escapeHtml(c.name)}</div>
+                    <div class="text-[11px] text-muted-theme">${escapeHtml(c.sector)} • Owned: <b>${c.playerShares.toLocaleString()}</b> (${tier.pct.toFixed(1)}%)</div>
+                    <div class="text-[11px] font-medium text-amber-700 dark:text-amber-400">${escapeHtml(tier.label)} — ${escapeHtml(tier.perk)}</div>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <div class="font-mono font-bold text-sm">$${c.price.toFixed(2)}</div>
+                    <div class="font-mono text-[11px] ${diff >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-600"}">${diffStr}</div>
+                    ${svgSpark}
+                  </div>
+                </div>
+
+                <div class="flex flex-wrap gap-1.5">
+                  <button data-trade-comp="${c.id}" data-qty="500" class="btn-primary px-2 py-1 text-xs font-semibold">Buy 500</button>
+                  <button data-trade-comp="${c.id}" data-qty="2500" class="btn-secondary px-2 py-1 text-xs font-semibold">Buy 2,500</button>
+                  <button data-trade-comp="${c.id}" data-qty="-500" class="btn-secondary px-2 py-1 text-xs font-semibold" ${c.playerShares <= 0 ? "disabled" : ""}>Sell 500</button>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+      }
+
+      function buildSparklineSvg(history, positive) {
+        if (!history || history.length < 2) return "";
+        const w = 84;
+        const h = 24;
+        const min = Math.min(...history);
+        const max = Math.max(...history);
+        const span = Math.max(0.01, max - min);
+        const pts = history
+          .map((v, i) => {
+            const x = (i / (history.length - 1)) * w;
+            const y = h - ((v - min) / span) * (h - 4) - 2;
+            return `${x.toFixed(1)},${y.toFixed(1)}`;
+          })
+          .join(" ");
+        const stroke = positive ? "#16a34a" : "#dc2626";
+        return `<svg width="${w}" height="${h}" class="mt-1 inline-block"><polyline fill="none" stroke="${stroke}" stroke-width="1.8" points="${pts}" /></svg>`;
+      }
+
+      function buildContractsTab() {
+        const activeHtml =
+          state.activeContracts.length > 0
+            ? state.activeContracts
+                .map(
+                  (c) => `
+              <div class="panel-sub p-2 flex items-center justify-between text-xs">
+                <div>
+                  <div class="font-bold">${escapeHtml(c.title)}</div>
+                  <div class="text-[11px] text-muted-theme">${escapeHtml(c.type)} ${c.payoutPerWeek ? `• +$${c.payoutPerWeek.toLocaleString()}/wk` : "• Depot Supply"}</div>
+                </div>
+                <span class="font-mono font-semibold">${c.daysLeft}d left</span>
+              </div>
+            `
+                )
+                .join("")
+            : `<div class="text-xs text-muted-theme">No active contracts. Sign a supply pact or charter below.</div>`;
+
+        const availHtml = CONTRACT_TEMPLATES.map((tpl) => {
+          const already = state.activeContracts.some((c) => c.templateId === tpl.id);
+          return `
+            <div class="panel-card p-2.5 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="font-bold text-sm">${escapeHtml(tpl.title)}</span>
+                <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-amber-900/10">${escapeHtml(tpl.type)}</span>
+              </div>
+              <p class="text-xs text-muted-theme">${escapeHtml(tpl.desc)}</p>
+              <div class="flex items-center justify-between pt-1">
+                <span class="text-[11px] font-mono">Duration: ${tpl.durationDays}d • Upfront: $${tpl.upfrontCost.toLocaleString()}</span>
+                <button data-sign-contract="${tpl.id}" class="btn-primary px-2.5 py-1 text-xs font-semibold" ${already || state.cash < tpl.upfrontCost ? "disabled" : ""}>
+                  ${already ? "Active" : "Sign Contract"}
+                </button>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        return `
+          <div class="space-y-1.5">
+            <div class="text-xs font-bold uppercase tracking-wider text-muted-theme">Active Contracts (${state.activeContracts.length})</div>
+            ${activeHtml}
+          </div>
+          <div class="space-y-2">
+            <div class="text-xs font-bold uppercase tracking-wider text-muted-theme">Available Contracts & Charters</div>
+            ${availHtml}
+          </div>
+        `;
+      }
+
+      function buildHistoryTab() {
+        const era = getCurrentEra(state);
+        const eraTimelineHtml = ERAS.map((e) => {
+          const isCur = e.id === era.id;
+          return `
+            <div class="p-2 rounded-lg border ${isCur ? "panel-sub border-amber-700" : "panel-card opacity-85"}">
+              <div class="flex items-center justify-between text-xs font-bold">
+                <span>${escapeHtml(e.name)}</span>
+                <span class="font-mono">${e.startYear}${e.endYear < 9000 ? `–${e.endYear}` : "+"}</span>
+              </div>
+              <div class="text-[11px] text-muted-theme mt-0.5">${escapeHtml(e.perkText)}</div>
+            </div>
+          `;
+        }).join("");
+
+        return `
+          <div class="panel-sub p-2.5 space-y-2">
+            <div class="font-bold text-sm">Extended Golden-Age Sandbox</div>
+            <p class="text-xs text-muted-theme">
+              Advance naturally to 1946 or unlock early to enter the Extended Golden-Age Sandbox—unlocking the <b>Aetherion Sovereign</b> diesel-electric/hybrid giant, lower incident risk, and ongoing trade cycles.
+            </p>
+            <button id="btn-unlock-sandbox" class="btn-primary px-3 py-1.5 text-xs font-semibold" ${state.sandboxUnlocked || state.cash < 120000 ? "disabled" : ""}>
+              ${state.sandboxUnlocked ? "Sandbox Active ✓" : "Unlock Sandbox Now ($120,000)"}
+            </button>
+          </div>
+          <div class="space-y-1.5">
+            <div class="text-xs font-bold uppercase tracking-wider text-muted-theme">Historical Timeline (1900–1945+ & Sandbox)</div>
+            ${eraTimelineHtml}
+          </div>
+        `;
+      }
+
+      function bindTabEvents(container) {
+        container.querySelectorAll("[data-select-zep]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.selectedZeppelinId = btn.getAttribute("data-select-zep");
+            SoundFX.click();
+            renderAll();
+          });
+        });
+
+        const destSel = container.querySelector("#zep-dest-select");
+        if (destSel) {
+          destSel.addEventListener("change", (e) => {
+            const zep = state.zeppelins.find((z) => z.id === state.selectedZeppelinId);
+            if (zep) {
+              zep.destHubId = e.target.value;
+              zep.progress = 0;
+              SoundFX.click();
+              pushLog("FLIGHT", `${zep.name} rerouted to ${getHubById(zep.destHubId).name}.`);
+              renderAll();
+            }
+          });
+        }
+
+        const altSel = container.querySelector("#zep-alt-select");
+        if (altSel) {
+          altSel.addEventListener("change", (e) => {
+            const zep = state.zeppelins.find((z) => z.id === state.selectedZeppelinId);
+            if (zep) {
+              zep.altitudeBand = e.target.value;
+              SoundFX.click();
+              pushLog("FLIGHT", `${zep.name} trimmed to ${zep.altitudeBand}.`);
+              renderAll();
+            }
+          });
+        }
+
+        const gasSel = container.querySelector("#zep-gas-select");
+        if (gasSel) {
+          gasSel.addEventListener("change", (e) => {
+            const zep = state.zeppelins.find((z) => z.id === state.selectedZeppelinId);
+            if (zep) {
+              zep.gasType = e.target.value;
+              SoundFX.click();
+              pushLog("FLIGHT", `${zep.name} switched lifting gas configuration to ${zep.gasType.toUpperCase()}.`);
+              renderAll();
+            }
+          });
+        }
+
+        const repairBtn = container.querySelector("#btn-repair-zep");
+        if (repairBtn) {
+          repairBtn.addEventListener("click", () => {
+            const zep = state.zeppelins.find((z) => z.id === state.selectedZeppelinId);
+            if (!zep) return;
+            const cost = Math.max(500, Math.round((100 - zep.hull) * 350 + (zep.fuelCap - zep.fuel) * 18 + (zep.gasCap - zep.gas) * 22));
+            if (state.cash < cost) {
+              showToast(`Need $${cost.toLocaleString()} for overhaul & resupply.`);
+              return;
+            }
+            state.cash -= cost;
+            zep.hull = 100;
+            zep.fuel = zep.fuelCap;
+            zep.gas = zep.gasCap;
+            SoundFX.cash();
+            pushLog("FLEET", `Overhauled & topped up ${zep.name} ($${cost.toLocaleString()}).`);
+            renderAll();
+          });
+        }
+
+        container.querySelectorAll("[data-buy-bp]").forEach((btn) => {
+          btn.addEventListener("click", () => buyAirship(btn.getAttribute("data-buy-bp")));
+        });
+
+        container.querySelectorAll("[data-select-hub]").forEach((el) => {
+          el.addEventListener("click", (e) => {
+            if (e.target.closest("button")) return;
+            state.selectedHubId = el.getAttribute("data-select-hub");
+            SoundFX.click();
+            renderAll();
+          });
+        });
+
+        container.querySelectorAll("[data-upgrade-hub]").forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            upgradeHub(btn.getAttribute("data-upgrade-hub"));
+          });
+        });
+
+        container.querySelectorAll("[data-resupply-hub]").forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            resupplyHub(btn.getAttribute("data-resupply-hub"));
+          });
+        });
+
+        container.querySelectorAll("[data-trade-comp]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            tradeShares(btn.getAttribute("data-trade-comp"), Number(btn.getAttribute("data-qty")));
+          });
+        });
+
+        container.querySelectorAll("[data-sign-contract]").forEach((btn) => {
+          btn.addEventListener("click", () => signContract(btn.getAttribute("data-sign-contract")));
+        });
+
+        const sandboxBtn = container.querySelector("#btn-unlock-sandbox");
+        if (sandboxBtn) {
+          sandboxBtn.addEventListener("click", unlockSandbox);
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function renderAll() {
+        renderHud();
+        renderLog();
+        renderTabs();
+        renderMap();
+      }
+
+      /* =====================================================================
+         9. GLOBAL CONTROLS & REAL-TIME FRAME LOOP
+         ===================================================================== */
+      function bindGlobalControls() {
+        document.querySelectorAll(".speed-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.speed = Number(btn.getAttribute("data-speed"));
+            SoundFX.click();
+            renderHud();
+          });
+        });
+
+        window.addEventListener("keydown", (e) => {
+          if (e.code === "Space" && document.activeElement.tagName !== "SELECT") {
+            e.preventDefault();
+            state.speed = state.speed === 0 ? 1 : 0;
+            SoundFX.click();
+            renderHud();
+          }
+        });
+
+        document.getElementById("btn-theme").addEventListener("click", () => {
+          applyTheme(state.theme === "sepia" ? "modern" : "sepia");
+          SoundFX.click();
+        });
+
+        document.getElementById("btn-sound").addEventListener("click", (e) => {
+          const next = !SoundFX.isEnabled();
+          SoundFX.setEnabled(next);
+          e.currentTarget.textContent = next ? "SFX: On" : "SFX: Off";
+          if (next) SoundFX.click();
+        });
+
+        document.getElementById("btn-save").addEventListener("click", saveGame);
+        document.getElementById("btn-load").addEventListener("click", loadGame);
+
+        document.getElementById("toast-close").addEventListener("click", () => {
+          document.getElementById("toast-banner").classList.add("hidden");
+        });
+
+        document.getElementById("btn-clear-log").addEventListener("click", () => {
+          state.logs = [];
+          renderLog();
+        });
+
+        document.querySelectorAll(".tab-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.activeTab = btn.getAttribute("data-tab");
+            SoundFX.click();
+            renderTabs();
+          });
+        });
+
+        document.getElementById("toggle-weather-layer").addEventListener("change", (e) => {
+          state.showWeather = e.target.checked;
+          renderMap();
+        });
+
+        document.getElementById("toggle-feeders-layer").addEventListener("change", (e) => {
+          state.showFeeders = e.target.checked;
+          renderMap();
+        });
+
+        document.getElementById("btn-zoom-in").addEventListener("click", () => {
+          mapView.zoom = Math.min(2.8, Number((mapView.zoom * 1.2).toFixed(2)));
+          renderMap();
+        });
+
+        document.getElementById("btn-zoom-out").addEventListener("click", () => {
+          mapView.zoom = Math.max(0.75, Number((mapView.zoom / 1.2).toFixed(2)));
+          renderMap();
+        });
+
+        document.getElementById("btn-zoom-reset").addEventListener("click", () => {
+          mapView.zoom = 1;
+          mapView.panX = 0;
+          mapView.panY = 0;
+          renderMap();
+        });
+
+        window.addEventListener("resize", () => {
+          resizeCanvas();
+          renderMap();
+        });
+      }
+
+      let lastFrameTime = performance.now();
+      let uiRefreshAccum = 0;
+
+      function frameLoop(now) {
+        const realDtSec = Math.min(0.1, (now - lastFrameTime) / 1000);
+        lastFrameTime = now;
+
+        // 1x speed = ~2.5 simulated days per real second
+        if (state.speed > 0) {
+          const simDaysDelta = realDtSec * 2.5 * state.speed;
+          stepSimulation(simDaysDelta);
+        }
+
+        renderMap();
+
+        uiRefreshAccum += realDtSec;
+        if (uiRefreshAccum >= 0.25) {
+          uiRefreshAccum = 0;
+          renderHud();
+          renderLog();
+        }
+
+        requestAnimationFrame(frameLoop);
+      }
+
+      window.addEventListener("DOMContentLoaded", () => {
+        applyTheme(state.theme);
+        resizeCanvas();
+        bindGlobalControls();
+        renderAll();
+        requestAnimationFrame(frameLoop);
+      });
+    })();
+  </script>
+</body>
+</html>

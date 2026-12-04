@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zeppelin: Giants of the Sky (Rebuild) — Milestones 1–4 Prototype</title>
+  <script src="./3.4.17.js"></script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- =======================================================================
+       ROOT APPLICATION SHELL
+       ======================================================================= -->
+  <div id="app" class="min-h-screen flex flex-col">
+    <!-- TOP HUD BAR -->
+    <header class="panel-card rounded-none border-x-0 border-t-0 px-3 py-2 flex flex-wrap items-center justify-between gap-2 z-20">
+      <div class="flex items-center gap-3 min-w-0">
+        <div>
+          <h1 class="text-base sm:text-lg font-bold font-archival tracking-tight leading-tight flex items-center gap-2">
+            <span>ZEPPELIN: GIANTS OF THE SKY</span>
+            <span id="era-badge" class="text-[11px] font-sans font-semibold px-2 py-0.5 rounded-full bg-amber-800/15 border border-amber-700/30">
+              Pre-WWI Pioneer
+            </span>
+          </h1>
+          <p id="era-subtitle" class="text-[11px] text-muted-theme truncate">
+            1900–1913 • Early rigid airships, innovation prizes & fragile public trust
+          </p>
+        </div>
+      </div>
+
+      <!-- Date, Treasury, Reputation & Controls -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3 text-xs sm:text-sm">
+        <div class="panel-sub px-2.5 py-1 flex items-center gap-2">
+          <span class="text-muted-theme text-[11px] uppercase">Date</span>
+          <span id="hud-date" class="font-mono font-semibold">Jan 01, 1900</span>
+        </div>
+
+        <div class="panel-sub px-2.5 py-1 flex items-center gap-1.5">
+          <span class="text-muted-theme text-[11px] uppercase">Funds</span>
+          <span id="hud-cash" class="font-mono font-bold text-emerald-700 dark:text-emerald-400">$250,000</span>
+        </div>
+
+        <div class="panel-sub px-2.5 py-1 flex items-center gap-1.5" title="Global passenger & public safety reputation">
+          <span class="text-muted-theme text-[11px] uppercase">Rep</span>
+          <span id="hud-rep" class="font-mono font-semibold">58%</span>
+        </div>
+
+        <!-- Variable Time Speed Slider & Quick Presets -->
+        <div id="speed-controls" class="flex flex-wrap items-center gap-1.5 panel-sub px-2 py-1">
+          <button data-speed="0" class="speed-btn px-1.5 py-0.5 rounded text-xs font-semibold" title="Pause simulation (Space)">❚❚</button>
+          <button data-speed="0.5" class="speed-btn px-1.5 py-0.5 rounded text-xs font-semibold" title="Slow motion (0.5x)">0.5x</button>
+          <button data-speed="1" class="speed-btn px-1.5 py-0.5 rounded text-xs font-semibold" title="Normal speed (1.0x)">1x</button>
+          <button data-speed="2.5" class="speed-btn px-1.5 py-0.5 rounded text-xs font-semibold" title="Fast speed (2.5x)">2.5x</button>
+          <button data-speed="5" class="speed-btn px-1.5 py-0.5 rounded text-xs font-semibold" title="Ultra speed (5.0x)">5x</button>
+          <input id="speed-slider" type="range" min="0" max="5" step="0.05" value="1" class="time-slider w-20 sm:w-24 h-1.5" title="Fine-grained simulation speed (0.00x to 5.00x)" />
+          <span id="speed-readout" class="font-mono text-[11px] font-bold w-11 text-right">1.00x</span>
+        </div>
+
+        <!-- Theme, Sound, Save/Load -->
+        <button id="btn-theme" class="btn-secondary px-2.5 py-1 text-xs font-medium" title="Switch Sepia Archival / High-Contrast Modern">
+          Sepia UI
+        </button>
+        <button id="btn-sound" class="btn-secondary px-2.5 py-1 text-xs font-medium" title="Toggle Web Audio API sound effects">
+          SFX: On
+        </button>
+        <button id="btn-save" class="btn-secondary px-2.5 py-1 text-xs font-medium" title="Save game to localStorage">
+          Save
+        </button>
+        <button id="btn-load" class="btn-secondary px-2.5 py-1 text-xs font-medium" title="Load saved game from localStorage">
+          Load
+        </button>
+      </div>
+    </header>
+
+    <!-- NOTIFICATION / MESSAGE BANNER (replaces alert/confirm) -->
+    <div id="toast-banner" class="hidden mx-3 mt-2 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center justify-between border border-theme panel-card">
+      <span id="toast-text"></span>
+      <button id="toast-close" class="ml-3 text-xs underline opacity-80 hover:opacity-100">Dismiss</button>
+    </div>
+
+    <!-- MAIN WORKSPACE: MAP + MANAGEMENT CONSOLE -->
+    <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 p-3 min-h-0">
+      <!-- LEFT / TOP: INTERACTIVE 2D WORLD MAP & EVENT TICKER -->
+      <section class="lg:col-span-7 xl:col-span-8 flex flex-col gap-3 min-h-[450px] lg:min-h-0">
+        <div class="panel-card flex-1 flex flex-col overflow-hidden relative min-h-[390px]">
+          <!-- Map Overlay Header -->
+          <div class="px-3 py-2 border-b border-theme flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-semibold uppercase tracking-wider text-[11px] text-muted-theme">Global Airship & Multimodal Chart</span>
+              <span id="map-selection-label" class="px-2 py-0.5 rounded bg-amber-900/10 font-medium">
+                Click a Zeppelin or Hub
+              </span>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <label class="flex items-center gap-1 cursor-pointer text-[11px] text-muted-theme">
+                <input id="toggle-weather-layer" type="checkbox" checked class="rounded" />
+                Weather
+              </label>
+              <label class="flex items-center gap-1 cursor-pointer text-[11px] text-muted-theme">
+                <input id="toggle-feeders-layer" type="checkbox" checked class="rounded" />
+                Rail / Sea / Air
+              </label>
+              <button id="btn-zoom-in" class="btn-secondary px-2 py-0.5 font-mono text-xs" title="Zoom In">+</button>
+              <button id="btn-zoom-out" class="btn-secondary px-2 py-0.5 font-mono text-xs" title="Zoom Out">−</button>
+              <button id="btn-zoom-reset" class="btn-secondary px-2 py-0.5 text-xs" title="Reset View">Reset</button>
+            </div>
+          </div>
+
+          <!-- Canvas Container -->
+          <div id="map-container" class="relative flex-1 w-full h-full min-h-[320px] cursor-grab active:cursor-grabbing select-none">
+            <canvas id="world-canvas"></canvas>
+
+            <!-- Live Meteorological Probe Readout -->
+            <div id="weather-probe" class="pointer-events-none absolute top-2.5 left-2.5 panel-card px-2.5 py-1.5 text-[11px] opacity-95 max-w-xs">
+              <div class="font-bold uppercase tracking-wider text-[10px] text-muted-theme">Meteorological Station</div>
+              <div id="weather-probe-text" class="font-mono mt-0.5">Hover map to inspect barometric pressure, wind & fronts</div>
+            </div>
+
+            <!-- Compact Legend -->
+            <div class="pointer-events-none absolute bottom-2.5 left-2.5 panel-card px-2.5 py-1.5 text-[11px] flex flex-wrap items-center gap-2.5 opacity-95">
+              <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-600"></span> Zeppelin</span>
+              <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2 rounded-xs bg-amber-900"></span> Train & Carts</span>
+              <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2 rounded-xs bg-sky-700"></span> Ship</span>
+              <span class="flex items-center gap-1"><span class="inline-block w-2 h-2 rotate-45 bg-teal-600"></span> Aircraft</span>
+              <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-600"></span> Hub</span>
+              <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-full bg-red-700/40 border border-red-700"></span> Storm / Cyclone</span>
+              <span id="season-readout" class="font-mono text-[10px] font-bold text-muted-theme">N: Winter • S: Summer</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Event & Chronicle Ticker -->
+        <div class="panel-card p-2.5">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-muted-theme">Chronicle, Market & Flight Dispatch</span>
+            <button id="btn-clear-log" class="text-[11px] text-muted-theme hover:underline">Clear</button>
+          </div>
+          <div id="event-log" class="max-h-28 overflow-y-auto space-y-1 text-xs pr-1"></div>
+        </div>
+      </section>
+
+      <!-- RIGHT / BOTTOM: MANAGEMENT TABS & INSPECTORS -->
+      <section class="lg:col-span-5 xl:col-span-4 flex flex-col panel-card overflow-hidden min-h-[460px]">
+        <!-- Tab Navigation -->
+        <nav class="grid grid-cols-5 border-b border-theme text-xs font-semibold">
+          <button data-tab="fleet" class="tab-btn py-2.5 px-1 text-center border-b-2">Vehicles</button>
+          <button data-tab="hubs" class="tab-btn py-2.5 px-1 text-center border-b-2">Hubs</button>
+          <button data-tab="market" class="tab-btn py-2.5 px-1 text-center border-b-2">Stocks</button>
+          <button data-tab="contracts" class="tab-btn py-2.5 px-1 text-center border-b-2">Contracts</button>
+          <button data-tab="history" class="tab-btn py-2.5 px-1 text-center border-b-2">Era & Lab</button>
+        </nav>
+
+        <!-- Dynamic Tab Body -->
+        <div id="tab-content" class="flex-1 overflow-y-auto p-3 space-y-3 text-xs sm:text-sm"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- =======================================================================
+       MODULAR SCRIPTS (MAP RENDERER + CORE SIMULATION & UI)
+       ======================================================================= -->
+  <script src="map-renderer.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,746 @@
+/* =========================================================================
+   SINGLE-FILE 2D WORLD MAP RENDERER & INTERACTION MODULE
+   ========================================================================= */
+(function () {
+  "use strict";
+
+  const mapView = {
+    zoom: 1,
+    panX: 0,
+    panY: 0,
+    dragging: false,
+    dragStartX: 0,
+    dragStartY: 0,
+    movedDuringDrag: false
+  };
+
+  let canvas = null;
+  let ctx = null;
+  let mapContainer = null;
+
+  /* High-resolution offscreen aged sepia cartography canvas generated once */
+  const agedMapBuffer = document.createElement("canvas");
+  agedMapBuffer.width = 1600;
+  agedMapBuffer.height = 900;
+  let agedMapReady = false;
+
+  /* Geographic polygons in [lon, lat] degrees so continents and hubs share exact coordinates */
+  const GEO_CONTINENTS = [
+    // North America (Alaska, Canada, USA, Mexico)
+    [
+      [-168, 66], [-150, 71], [-125, 71], [-95, 70], [-82, 66], [-78, 54], [-64, 59], [-55, 51],
+      [-66, 44], [-74, 40], [-81, 25], [-97, 26], [-97, 19], [-105, 20], [-110, 24], [-117, 32],
+      [-124, 40], [-125, 49], [-135, 58], [-162, 55]
+    ],
+    // Greenland
+    [[-54, 60], [-44, 60], [-20, 71], [-22, 82], [-50, 82], [-68, 76]],
+    // South America
+    [
+      [-79, 9], [-62, 10], [-50, 1], [-35, -6], [-39, -15], [-43, -23], [-48, -28], [-58, -35],
+      [-65, -43], [-68, -55], [-74, -52], [-75, -41], [-71, -33], [-70, -18], [-77, -12], [-81, -4]
+    ],
+    // British Isles
+    [[-10, 52], [-6, 58], [-2, 58], [1.7, 51.5], [-4.5, 50]],
+    // Scandinavia
+    [[5, 59], [11, 63], [18, 69], [28, 71], [30, 65], [22, 60], [13, 55.5]],
+    // Continental Europe + Western Asia + Eastern Asia (Eurasia)
+    [
+      [-9, 37], [-9, 43], [-2, 47], [2, 51], [8, 54], [14, 54], [24, 55], [29, 60],
+      [40, 67], [60, 70], [85, 73], [115, 73], [145, 70], [170, 66], [162, 59], [141, 54],
+      [135, 43], [128, 35], [122, 40], [122, 31], [114, 22], [108, 16], [104, 2], [98, 16],
+      [88, 22], [79, 13], [73, 19], [67, 25], [56, 26], [51, 30], [48, 38], [39, 42],
+      [35, 32], [32, 31], [29, 41], [24, 38], [16, 39], [12, 42], [9, 44], [3, 43], [-5, 36]
+    ],
+    // Africa
+    [
+      [-17, 15], [-16, 28], [-6, 36], [11, 37], [25, 32], [33, 30], [43, 12], [51, 11],
+      [40, -5], [40, -16], [35, -24], [31, -30], [26, -34], [18, -34.5], [15, -25], [12, -16],
+      [13, -8], [9, 4], [2, 6], [-8, 5], [-14, 10]
+    ],
+    // Madagascar
+    [[44, -25], [47, -25], [50, -13], [46, -13]],
+    // Australia
+    [
+      [114, -22], [122, -17], [131, -12], [136, -14], [142, -11], [146, -19], [153, -28],
+      [150, -37], [144, -38.5], [138, -35], [131, -32], [115, -34.5]
+    ],
+    // New Zealand (North & South Islands)
+    [[173, -35], [178, -37.5], [174.5, -41.3], [167, -46], [172, -43.5]],
+    // Japan & Philippines
+    [[130, 31.5], [136, 34.5], [141, 38], [145, 43.5], [140, 42], [133, 35.5]],
+    [[120, 18.5], [122.5, 14.5], [126, 7.5], [122, 10]]
+  ];
+
+  /* Resize canvas to match container dimensions and devicePixelRatio */
+  function resizeCanvas() {
+    if (!mapContainer || !canvas || !ctx) return;
+    const w = mapContainer.clientWidth;
+    const h = mapContainer.clientHeight;
+    if (w <= 0 || h <= 0) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  /* Convert normalized world coordinates [0..1] to screen pixels under zoom & pan */
+  function worldToScreen(nx, ny) {
+    const w = (mapContainer && mapContainer.clientWidth) || 800;
+    const h = (mapContainer && mapContainer.clientHeight) || 450;
+    const centerX = w * 0.5;
+    const centerY = h * 0.5;
+    const rawX = nx * w;
+    const rawY = ny * h;
+    return {
+      x: (rawX - centerX) * mapView.zoom + centerX + mapView.panX,
+      y: (rawY - centerY) * mapView.zoom + centerY + mapView.panY
+    };
+  }
+
+  /* Inverse transform: convert screen pixels back to normalized world coordinates [0..1] */
+  function screenToWorld(sx, sy) {
+    const w = (mapContainer && mapContainer.clientWidth) || 800;
+    const h = (mapContainer && mapContainer.clientHeight) || 450;
+    const centerX = w * 0.5;
+    const centerY = h * 0.5;
+    const rawX = (sx - mapView.panX - centerX) / mapView.zoom + centerX;
+    const rawY = (sy - mapView.panY - centerY) / mapView.zoom + centerY;
+    return {
+      nx: Math.max(0, Math.min(1, rawX / w)),
+      ny: Math.max(0, Math.min(1, rawY / h))
+    };
+  }
+
+  function buildAgedSepiaMapBuffer(geoToNorm) {
+    const bCtx = agedMapBuffer.getContext("2d");
+    const bw = agedMapBuffer.width;
+    const bh = agedMapBuffer.height;
+
+    // 1) Aged parchment / sepia ocean base with radial vignette
+    const oceanGrad = bCtx.createRadialGradient(bw * 0.5, bh * 0.45, 120, bw * 0.5, bh * 0.5, bw * 0.65);
+    oceanGrad.addColorStop(0, "#e5d4b3");
+    oceanGrad.addColorStop(0.65, "#d6c19b");
+    oceanGrad.addColorStop(1, "#b89e74");
+    bCtx.fillStyle = oceanGrad;
+    bCtx.fillRect(0, 0, bw, bh);
+
+    // 2) Fine paper grain, subtle tea-stain blotches & latitude/longitude cartographic lines
+    for (let i = 0; i < 2400; i++) {
+      const gx = (i * 7919) % bw;
+      const gy = (i * 6271) % bh;
+      bCtx.fillStyle = i % 2 === 0 ? "rgba(115, 82, 44, 0.045)" : "rgba(255, 248, 231, 0.05)";
+      bCtx.fillRect(gx, gy, 2, 2);
+    }
+
+    const stains = [
+      { x: 0.22, y: 0.56, r: 170 },
+      { x: 0.68, y: 0.34, r: 210 },
+      { x: 0.82, y: 0.68, r: 165 }
+    ];
+    stains.forEach((st) => {
+      const sg = bCtx.createRadialGradient(st.x * bw, st.y * bh, 10, st.x * bw, st.y * bh, st.r);
+      sg.addColorStop(0, "rgba(138, 92, 42, 0.11)");
+      sg.addColorStop(1, "rgba(138, 92, 42, 0)");
+      bCtx.fillStyle = sg;
+      bCtx.beginPath();
+      bCtx.arc(st.x * bw, st.y * bh, st.r, 0, Math.PI * 2);
+      bCtx.fill();
+    });
+
+    // Graticule lines & Equator
+    bCtx.strokeStyle = "rgba(96, 68, 38, 0.18)";
+    bCtx.lineWidth = 1;
+    for (let lon = -150; lon <= 150; lon += 30) {
+      const pTop = geoToNorm(80, lon);
+      const pBot = geoToNorm(-65, lon);
+      bCtx.beginPath();
+      bCtx.moveTo(pTop.x * bw, pTop.y * bh);
+      bCtx.lineTo(pBot.x * bw, pBot.y * bh);
+      bCtx.stroke();
+    }
+    for (let lat = -60; lat <= 75; lat += 15) {
+      const pL = geoToNorm(lat, -180);
+      const pR = geoToNorm(lat, 180);
+      bCtx.beginPath();
+      bCtx.moveTo(pL.x * bw, pL.y * bh);
+      bCtx.lineTo(pR.x * bw, pR.y * bh);
+      bCtx.stroke();
+    }
+
+    const eqL = geoToNorm(0, -180);
+    const eqR = geoToNorm(0, 180);
+    bCtx.save();
+    bCtx.strokeStyle = "rgba(139, 58, 30, 0.35)";
+    bCtx.setLineDash([8, 6]);
+    bCtx.lineWidth = 1.4;
+    bCtx.beginPath();
+    bCtx.moveTo(eqL.x * bw, eqL.y * bh);
+    bCtx.lineTo(eqR.x * bw, eqR.y * bh);
+    bCtx.stroke();
+    bCtx.restore();
+
+    // 3) Aged sepia landmass fills, double-line coastal engraving & hachured mountain chains
+    GEO_CONTINENTS.forEach((poly) => {
+      bCtx.save();
+      bCtx.shadowColor = "rgba(74, 48, 22, 0.28)";
+      bCtx.shadowBlur = 10;
+      bCtx.shadowOffsetX = 3;
+      bCtx.shadowOffsetY = 4;
+
+      bCtx.fillStyle = "#efe2c6";
+      bCtx.strokeStyle = "#5c4024";
+      bCtx.lineWidth = 2.2;
+      bCtx.beginPath();
+      poly.forEach(([lon, lat], idx) => {
+        const pt = geoToNorm(lat, lon);
+        if (idx === 0) bCtx.moveTo(pt.x * bw, pt.y * bh);
+        else bCtx.lineTo(pt.x * bw, pt.y * bh);
+      });
+      bCtx.closePath();
+      bCtx.fill();
+      bCtx.stroke();
+      bCtx.restore();
+    });
+
+    // Engraved mountain ranges
+    const ridges = [
+      [[-114, 52], [-110, 42], [-106, 33]],
+      [[-70, -14], [-71, -26], [-71, -38]],
+      [[6, 46], [11, 47], [15, 47]],
+      [[27, -27], [29, -30]],
+      [[74, 35], [84, 29], [95, 29]],
+      [[148, -25], [149, -35]]
+    ];
+    bCtx.strokeStyle = "rgba(104, 70, 36, 0.42)";
+    bCtx.lineWidth = 1.4;
+    ridges.forEach((chain) => {
+      bCtx.beginPath();
+      chain.forEach(([lon, lat], idx) => {
+        const pt = geoToNorm(lat, lon);
+        if (idx === 0) bCtx.moveTo(pt.x * bw, pt.y * bh);
+        else bCtx.lineTo(pt.x * bw, pt.y * bh);
+      });
+      bCtx.stroke();
+    });
+
+    // Antique cartographic titles
+    const labels = [
+      { text: "NORTH AMERICA", lat: 54, lon: -104 },
+      { text: "SOUTH AMERICA", lat: -15, lon: -58 },
+      { text: "EUROPE", lat: 50, lon: 15 },
+      { text: "AFRICA", lat: 6, lon: 22 },
+      { text: "WESTERN ASIA", lat: 34, lon: 46 },
+      { text: "EASTERN ASIA", lat: 37, lon: 112 },
+      { text: "AUSTRALIA", lat: -25, lon: 134 }
+    ];
+    bCtx.save();
+    bCtx.textAlign = "center";
+    bCtx.font = "bold 20px Georgia, serif";
+    bCtx.fillStyle = "rgba(78, 52, 26, 0.56)";
+    labels.forEach((lbl) => {
+      const pt = geoToNorm(lbl.lat, lbl.lon);
+      bCtx.fillText(lbl.text, pt.x * bw, pt.y * bh);
+    });
+    bCtx.restore();
+
+    // Decorative antique compass rose in Southern Ocean
+    const rosePt = geoToNorm(-52, 8);
+    const rx = rosePt.x * bw;
+    const ry = rosePt.y * bh;
+    bCtx.save();
+    bCtx.translate(rx, ry);
+    bCtx.strokeStyle = "rgba(92, 64, 36, 0.55)";
+    bCtx.lineWidth = 1.5;
+    bCtx.beginPath();
+    bCtx.arc(0, 0, 34, 0, Math.PI * 2);
+    bCtx.stroke();
+    for (let a = 0; a < 8; a++) {
+      const ang = (a * Math.PI) / 4;
+      const len = a % 2 === 0 ? 44 : 26;
+      bCtx.beginPath();
+      bCtx.moveTo(0, 0);
+      bCtx.lineTo(Math.cos(ang) * len, Math.sin(ang) * len);
+      bCtx.stroke();
+    }
+    bCtx.font = "bold 14px Georgia, serif";
+    bCtx.fillStyle = "rgba(92, 64, 36, 0.7)";
+    bCtx.textAlign = "center";
+    bCtx.fillText("N", 0, -48);
+    bCtx.restore();
+
+    // Subtle border frame like an archival chart sheet
+    bCtx.strokeStyle = "rgba(92, 64, 36, 0.45)";
+    bCtx.lineWidth = 6;
+    bCtx.strokeRect(8, 8, bw - 16, bh - 16);
+
+    agedMapReady = true;
+  }
+
+  function drawStylizedContinents(w, h, state, geoToNorm) {
+    if (!agedMapReady) buildAgedSepiaMapBuffer(geoToNorm);
+
+    const styles = getComputedStyle(document.documentElement);
+    const grid = styles.getPropertyValue("--canvas-grid").trim();
+
+    const topLeft = worldToScreen(0, 0);
+    const botRight = worldToScreen(1, 1);
+    const mapW = botRight.x - topLeft.x;
+    const mapH = botRight.y - topLeft.y;
+
+    ctx.fillStyle = state.theme === "modern" ? "#081224" : "#cbb48b";
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.save();
+    if (state.theme === "modern") {
+      ctx.filter = "invert(0.88) hue-rotate(185deg) saturate(0.75) brightness(0.72)";
+    }
+    ctx.drawImage(agedMapBuffer, topLeft.x, topLeft.y, mapW, mapH);
+    ctx.restore();
+
+    ctx.save();
+    ctx.strokeStyle = grid;
+    ctx.lineWidth = 1;
+    const waveShift = Math.sin(state.visualTime * 0.8) * 5;
+    for (let wy = 0.2; wy <= 0.84; wy += 0.16) {
+      const pLeft = worldToScreen(0.03, wy);
+      const pRight = worldToScreen(0.97, wy);
+      ctx.beginPath();
+      ctx.moveTo(pLeft.x + waveShift, pLeft.y);
+      ctx.lineTo(pRight.x + waveShift, pRight.y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function renderMap(state, helpers) {
+    if (!mapContainer || !canvas || !ctx || !state || !helpers) return;
+    const { getHubById, feederLinks, geoToNorm } = helpers;
+    const w = mapContainer.clientWidth;
+    const h = mapContainer.clientHeight;
+    if (w <= 0 || h <= 0) return;
+
+    drawStylizedContinents(w, h, state, geoToNorm);
+
+    // Multimodal Feeder Lines + Animated Steam Trains & Ocean Liners
+    if (state.showFeeders && Array.isArray(feederLinks)) {
+      feederLinks.forEach((fl, idx) => {
+        const h1 = getHubById(fl.from);
+        const h2 = getHubById(fl.to);
+        if (!h1 || !h2) return;
+        const p1 = worldToScreen(h1.x, h1.y);
+        const p2 = worldToScreen(h2.x, h2.y);
+
+        ctx.save();
+        if (fl.kind === "rail") {
+          ctx.setLineDash([5, 4]);
+          ctx.strokeStyle = state.theme === "sepia" ? "rgba(120, 66, 28, 0.55)" : "rgba(251, 191, 36, 0.45)";
+          ctx.lineWidth = 1.6;
+        } else if (fl.kind === "sea") {
+          ctx.setLineDash([2, 5]);
+          ctx.strokeStyle = state.theme === "sepia" ? "rgba(28, 82, 118, 0.55)" : "rgba(56, 189, 248, 0.48)";
+          ctx.lineWidth = 1.5;
+        } else {
+          ctx.setLineDash([7, 4]);
+          ctx.strokeStyle = state.theme === "sepia" ? "rgba(44, 94, 79, 0.5)" : "rgba(45, 212, 191, 0.45)";
+          ctx.lineWidth = 1.3;
+        }
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+        ctx.restore();
+
+        const t = (Math.sin(state.visualTime * 0.45 + idx * 1.3) + 1) * 0.5;
+        const vx = p1.x + (p2.x - p1.x) * t;
+        const vy = p1.y + (p2.y - p1.y) * t;
+        ctx.fillStyle = fl.kind === "rail" ? "#78350f" : fl.kind === "sea" ? "#0369a1" : "#0f766e";
+        ctx.fillRect(vx - 2, vy - 2, 4, 4);
+      });
+    }
+
+    // Airship Active Route Lines (including intermediate waypoint legs)
+    state.zeppelins.forEach((zep) => {
+      const o = getHubById(zep.originHubId);
+      const d = getHubById(zep.destHubId);
+      if (!o || !d) return;
+      const hasWp = zep.waypointHubId && zep.waypointHubId !== zep.originHubId && zep.waypointHubId !== zep.destHubId;
+      const isSelected = zep.id === state.selectedZeppelinId;
+
+      ctx.strokeStyle = isSelected ? "#d97706" : "rgba(139, 58, 30, 0.4)";
+      ctx.lineWidth = isSelected ? 2.2 : 1.3;
+      ctx.beginPath();
+      const po = worldToScreen(o.x, o.y);
+      ctx.moveTo(po.x, po.y);
+      if (hasWp) {
+        const wp = getHubById(zep.waypointHubId);
+        if (wp) {
+          const pwp = worldToScreen(wp.x, wp.y);
+          ctx.lineTo(pwp.x, pwp.y);
+        }
+      }
+      const pd = worldToScreen(d.x, d.y);
+      ctx.lineTo(pd.x, pd.y);
+      ctx.stroke();
+
+      if (zep.trail && zep.trail.length > 1) {
+        ctx.strokeStyle = isSelected ? "rgba(217, 119, 6, 0.72)" : "rgba(139, 58, 30, 0.42)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        zep.trail.forEach((pt, idx) => {
+          const sp = worldToScreen(pt.x, pt.y);
+          if (idx === 0) ctx.moveTo(sp.x, sp.y);
+          else ctx.lineTo(sp.x, sp.y);
+        });
+        ctx.stroke();
+      }
+    });
+
+    // Deep Weather Systems
+    if (state.showWeather && Array.isArray(state.weatherCells)) {
+      state.weatherCells.forEach((cell, idx) => {
+        const p = worldToScreen(cell.x, cell.y);
+        const r = cell.radius * Math.min(w, h) * mapView.zoom;
+
+        ctx.save();
+        if (cell.kind === "clear") {
+          ctx.fillStyle = "rgba(217, 155, 38, 0.11)";
+          ctx.strokeStyle = "rgba(217, 155, 38, 0.45)";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else if (cell.kind === "trade_wind") {
+          ctx.fillStyle = "rgba(14, 116, 144, 0.1)";
+          ctx.strokeStyle = "rgba(14, 116, 144, 0.4)";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          const angle = Math.atan2(cell.windVy, cell.windVx);
+          ctx.translate(p.x, p.y);
+          ctx.rotate(angle);
+          ctx.strokeStyle = "rgba(14, 116, 144, 0.75)";
+          for (let row = -1; row <= 1; row++) {
+            const offset = ((state.visualTime * 18 + row * 12) % (r * 1.1)) - r * 0.55;
+            ctx.beginPath();
+            ctx.moveTo(offset - 8, row * 8);
+            ctx.lineTo(offset + 8, row * 8);
+            ctx.lineTo(offset + 4, row * 8 - 3);
+            ctx.stroke();
+          }
+        } else if (cell.kind === "fog") {
+          ctx.fillStyle = "rgba(148, 163, 184, 0.24)";
+          ctx.strokeStyle = "rgba(148, 163, 184, 0.5)";
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          const isSea = cell.kind === "sea_storm";
+          ctx.fillStyle = isSea ? "rgba(153, 27, 27, 0.18)" : "rgba(120, 53, 15, 0.17)";
+          ctx.strokeStyle = isSea ? "rgba(185, 28, 28, 0.6)" : "rgba(146, 64, 14, 0.55)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.translate(p.x, p.y);
+          ctx.rotate(state.visualTime * (isSea ? 0.9 : 0.6) + idx);
+          ctx.beginPath();
+          for (let arm = 0; arm < 2; arm++) {
+            ctx.rotate(Math.PI);
+            ctx.moveTo(4, 0);
+            ctx.quadraticCurveTo(r * 0.45, r * 0.35, r * 0.72, 0);
+          }
+          ctx.stroke();
+
+          if (Math.sin(state.visualTime * 5 + idx * 3) > 0.96) {
+            ctx.fillStyle = "rgba(254, 240, 138, 0.45)";
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 0.35, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      });
+    }
+
+    // Hubs with Mooring Mast Icons & Pulsing Selection Beacon
+    state.hubs.forEach((hub) => {
+      const p = worldToScreen(hub.x, hub.y);
+      const isSel = hub.id === state.selectedHubId;
+
+      if (isSel) {
+        const pulseR = 10 + Math.sin(state.visualTime * 3.5) * 3.5;
+        ctx.strokeStyle = "rgba(245, 158, 11, 0.65)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, pulseR, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = hub.owned ? "#15803d" : "#64748b";
+      ctx.strokeStyle = isSel ? "#f59e0b" : "#ffffff";
+      ctx.lineWidth = isSel ? 2.2 : 1.4;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, hub.owned ? 6 : 4.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      if (hub.owned) {
+        ctx.strokeStyle = "#15803d";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y - 6);
+        ctx.lineTo(p.x, p.y - 12);
+        ctx.stroke();
+      }
+
+      ctx.font = "600 10.5px Inter, sans-serif";
+      ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--text-main").trim();
+      ctx.fillText(hub.name, p.x + 8, p.y + 3.5);
+    });
+
+    // Zeppelins
+    state.zeppelins.forEach((zep) => {
+      const p = worldToScreen(zep.x, zep.y);
+      const isSel = zep.id === state.selectedZeppelinId;
+      const isHigh = zep.altitudeBand.startsWith("High");
+      const isLow = zep.altitudeBand.startsWith("Low");
+      const shadowOffset = isHigh ? 13 : isLow ? 5 : 9;
+
+      ctx.save();
+      ctx.translate(p.x + shadowOffset * 0.5, p.y + shadowOffset);
+      ctx.rotate(zep.heading);
+      ctx.fillStyle = "rgba(20, 15, 10, 0.24)";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 10, 3.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      ctx.translate(p.x, p.y);
+
+      const ringR = isHigh ? 14 : isLow ? 8 : 11;
+      ctx.strokeStyle = isSel ? "#f59e0b" : "rgba(180, 83, 9, 0.5)";
+      ctx.lineWidth = isSel ? 2 : 1;
+      ctx.beginPath();
+      ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.rotate(zep.heading);
+
+      const propFlicker = Math.sin(state.visualTime * 28) * 3.5;
+      ctx.strokeStyle = "rgba(255, 251, 235, 0.85)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-4, -5 - propFlicker);
+      ctx.lineTo(-4, -5 + propFlicker);
+      ctx.moveTo(-4, 5 - propFlicker);
+      ctx.lineTo(-4, 5 + propFlicker);
+      ctx.stroke();
+
+      ctx.fillStyle = isSel ? "#ea580c" : "#8b3a1e";
+      ctx.strokeStyle = "#fffbeb";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 11, 4.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      const inStorm =
+        zep.activeWeatherLabel.includes("Squall") ||
+        zep.activeWeatherLabel.includes("Gale") ||
+        zep.activeWeatherLabel.includes("Typhoon");
+      if (inStorm) {
+        ctx.fillStyle = "#dc2626";
+        ctx.beginPath();
+        ctx.arc(p.x + 12, p.y - 10, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 8px sans-serif";
+        ctx.fillText("!", p.x + 10.5, p.y - 7);
+      }
+
+      ctx.font = "bold 10.5px Inter, sans-serif";
+      ctx.fillStyle = isSel ? "#d97706" : getComputedStyle(document.documentElement).getPropertyValue("--text-main").trim();
+      ctx.fillText(zep.name, p.x - 18, p.y - 15);
+    });
+
+    // Player-Owned Trains & Carts, Ships, and Fixed-Wing Aircraft
+    (state.surfaceVehicles || []).forEach((veh) => {
+      const p = worldToScreen(veh.x, veh.y);
+      const isSel = veh.id === state.selectedVehicleId;
+
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      if (isSel) {
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(0, 0, 12, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.rotate(veh.heading);
+
+      if (veh.mode === "train") {
+        const cartCount = Math.min(5, (veh.carts || []).length);
+        ctx.fillStyle = isSel ? "#d97706" : "#78350f";
+        ctx.strokeStyle = "#fef3c7";
+        ctx.lineWidth = 1;
+        ctx.fillRect(-3, -3, 8, 6);
+        ctx.strokeRect(-3, -3, 8, 6);
+        for (let c = 1; c <= cartCount; c++) {
+          ctx.fillStyle = c % 2 === 0 ? "#92400e" : "#b45309";
+          ctx.fillRect(-3 - c * 6, -2.5, 4.5, 5);
+        }
+      } else if (veh.mode === "ship") {
+        ctx.fillStyle = isSel ? "#0284c7" : "#0369a1";
+        ctx.strokeStyle = "#e0f2fe";
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(9, 0);
+        ctx.lineTo(3, -4);
+        ctx.lineTo(-8, -3.5);
+        ctx.lineTo(-8, 3.5);
+        ctx.lineTo(3, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = isSel ? "#14b8a6" : "#0f766e";
+        ctx.strokeStyle = "#ccfbf1";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(8, 0);
+        ctx.lineTo(-2, -8);
+        ctx.lineTo(-4, -2);
+        ctx.lineTo(-8, -4);
+        ctx.lineTo(-8, 4);
+        ctx.lineTo(-4, 2);
+        ctx.lineTo(-2, 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    });
+  }
+
+  function zoomBy(factor) {
+    mapView.zoom = Math.max(0.75, Math.min(2.8, Number((mapView.zoom * factor).toFixed(2))));
+  }
+
+  function resetView() {
+    mapView.zoom = 1;
+    mapView.panX = 0;
+    mapView.panY = 0;
+  }
+
+  function initMapRenderer(getState, callbacks) {
+    mapContainer = document.getElementById("map-container");
+    canvas = document.getElementById("world-canvas");
+    ctx = canvas ? canvas.getContext("2d") : null;
+    if (!mapContainer || !canvas || !ctx) return;
+
+    resizeCanvas();
+
+    canvas.addEventListener("mousedown", (e) => {
+      mapView.dragging = true;
+      mapView.movedDuringDrag = false;
+      mapView.dragStartX = e.clientX - mapView.panX;
+      mapView.dragStartY = e.clientY - mapView.panY;
+    });
+
+    window.addEventListener("mousemove", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      if (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) {
+        const sx = e.clientX - rect.left;
+        const sy = e.clientY - rect.top;
+        const { nx, ny } = screenToWorld(sx, sy);
+        if (callbacks && typeof callbacks.onHoverNorm === "function") {
+          callbacks.onHoverNorm(nx, ny);
+        }
+      }
+
+      if (!mapView.dragging) return;
+      const nx = e.clientX - mapView.dragStartX;
+      const ny = e.clientY - mapView.dragStartY;
+      if (Math.hypot(nx - mapView.panX, ny - mapView.panY) > 4) {
+        mapView.movedDuringDrag = true;
+      }
+      mapView.panX = nx;
+      mapView.panY = ny;
+      if (callbacks && typeof callbacks.onRedraw === "function") {
+        callbacks.onRedraw();
+      }
+    });
+
+    window.addEventListener("mouseup", (e) => {
+      if (!mapView.dragging) return;
+      mapView.dragging = false;
+      if (!mapView.movedDuringDrag) {
+        const rect = canvas.getBoundingClientRect();
+        const sx = e.clientX - rect.left;
+        const sy = e.clientY - rect.top;
+        const st = getState();
+        if (!st) return;
+
+        for (const zep of st.zeppelins) {
+          const p = worldToScreen(zep.x, zep.y);
+          if (Math.hypot(sx - p.x, sy - p.y) <= 15) {
+            callbacks.onSelectZeppelin(zep.id);
+            return;
+          }
+        }
+        for (const veh of st.surfaceVehicles || []) {
+          const p = worldToScreen(veh.x, veh.y);
+          if (Math.hypot(sx - p.x, sy - p.y) <= 13) {
+            callbacks.onSelectSurfaceVehicle(veh.id, veh.mode);
+            return;
+          }
+        }
+        for (const hub of st.hubs) {
+          const p = worldToScreen(hub.x, hub.y);
+          if (Math.hypot(sx - p.x, sy - p.y) <= 13) {
+            callbacks.onSelectHub(hub.id);
+            return;
+          }
+        }
+      }
+    });
+
+    canvas.addEventListener(
+      "wheel",
+      (e) => {
+        e.preventDefault();
+        zoomBy(e.deltaY < 0 ? 1.15 : 0.87);
+        if (callbacks && typeof callbacks.onRedraw === "function") {
+          callbacks.onRedraw();
+        }
+      },
+      { passive: false }
+    );
+
+    window.addEventListener("resize", () => {
+      resizeCanvas();
+      if (callbacks && typeof callbacks.onRedraw === "function") {
+        callbacks.onRedraw();
+      }
+    });
+  }
+
+  window.MapRenderer = {
+    init: initMapRenderer,
+    resize: resizeCanvas,
+    render: renderMap,
+    zoomBy,
+    resetView
+  };
+})();
